@@ -90,3 +90,24 @@ test("a failed re-read of a reply that broke off waits before it is tried again"
   root.unmount()
   assert.equal(reads, 1, "and not again at once when that read fails")
 })
+
+test("a queued follow-up gives the frontend result time to reach the server", async () => {
+  const { DurableHttpAgent } = await import("../src/durable-agent.ts")
+  const { firstValueFrom } = await import("rxjs")
+  const agent = new DurableHttpAgent({ baseUrl: "http://takeover.test", threadId: "t1" })
+  agent.hasQueuedMessage = () => true
+  let aborted
+  agent.setFetch(async (input) => {
+    if (!String(input).endsWith("/runs")) return Response.json({ id: "t1", running: false, messages: [] })
+    aborted = agent.abortController.signal.aborted
+    const body = 'data: {"type":"RUN_STARTED","threadId":"t1","runId":"r1"}\n\n'
+    return new Response(body, { headers: { "content-type": "text/event-stream" } })
+  })
+  const event = await firstValueFrom(agent.run({
+    threadId: "t1", runId: "r1", state: { waitingForAppTools: { click: "browser_click" } },
+    messages: [{ id: "result", role: "tool", toolCallId: "click", content: "Page Snapshot" }],
+    tools: [], context: [], forwardedProps: {},
+  }), { defaultValue: null })
+  assert.equal(aborted, false, "the upload was cancelled before it began")
+  assert.equal(event?.type, "RUN_STARTED")
+})

@@ -334,6 +334,8 @@ export function useAgentRuntime(options: AgentOptions) {
     suggestions,
     adapters: { history, threadList, attachments, feedback: options.feedback, dictation: options.dictation, speech: options.speech },
     unstable_enableMessageQueue: true,
+    // The bridge owns pending page calls and records an unknown outcome when a turn is interrupted.
+    autoCancelPendingToolCalls: false,
     // A run that fails is the thread's error callout (the banner, `error`), as Zed shows a failed turn
     // (thread_view.rs:14506, render_thread_error@2664a0a); its message shows no second copy (thread.aui.tsx MessageError).
     onError: failed,
@@ -343,7 +345,7 @@ export function useAgentRuntime(options: AgentOptions) {
     const composer = runtime.thread.composer;
     agent.hasQueuedMessage = () => composer.getState().queue.length > 0;
     const unsubscribe = composer.subscribe(() => {
-      if (agent.hasQueuedMessage()) agent.interruptResultUpload(agent.threadId);
+      if (agent.hasQueuedMessage()) agent.waitForResultUpload(agent.threadId);
     });
     return () => { unsubscribe(); agent.hasQueuedMessage = () => false; };
   }, [runtime, agent]);

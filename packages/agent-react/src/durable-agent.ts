@@ -61,10 +61,15 @@ export type Opening = { tools: RunAgentInput["tools"]; system: string };
 export class DurableHttpAgent extends HttpAgent {
   readonly baseUrl: string;
   private runId: string | undefined;
-  private resultUpload?: { thread: string; controller: AbortController };
-  /** Stop the unacknowledged upload for this conversation when a new message queues. */
-  interruptResultUpload(thread: string) {
-    if (this.resultUpload?.thread === thread) this.resultUpload.controller.abort();
+  private resultUpload?: { thread: string; controller: AbortController; timer?: ReturnType<typeof setTimeout> };
+  /** A queued message may interrupt an upload only if the server has not acknowledged it in time. */
+  waitForResultUpload(thread: string) {
+    const upload = this.resultUpload;
+    if (!upload || upload.thread !== thread || upload.timer !== undefined) return;
+    upload.timer = setTimeout(() => {
+      delete upload.timer;
+      if (this.resultUpload === upload && this.threadId === thread && this.hasQueuedMessage()) upload.controller.abort();
+    }, 10_000);
   }
   hasQueuedMessage: () => boolean = () => false;
   // The run a restored thread reported as running, which connectAgent() rejoins.
@@ -137,11 +142,14 @@ export class DurableHttpAgent extends HttpAgent {
     let started = false;
     const last = input.messages.at(-1);
     const pending = (input.state as DurableThread["state"])?.waitingForAppTools;
-    const upload = last?.role === "tool" && pending?.[last.toolCallId]
+    const upload: typeof this.resultUpload = last?.role === "tool" && pending?.[last.toolCallId]
       ? { thread: input.threadId, controller: this.abortController } : undefined;
-    const clear = () => { if (this.resultUpload === upload) this.resultUpload = undefined; };
+    const clear = () => {
+      clearTimeout(upload?.timer);
+      if (this.resultUpload === upload) this.resultUpload = undefined;
+    };
     this.resultUpload = upload;
-    if (upload && this.hasQueuedMessage()) upload.controller.abort();
+    if (upload && this.hasQueuedMessage()) this.waitForResultUpload(input.threadId);
     return super.run(input).pipe(
       tap((event) => {
         started = true;

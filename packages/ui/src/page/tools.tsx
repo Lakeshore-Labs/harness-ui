@@ -173,7 +173,20 @@ export const pageTools: Toolkit = titled({
       properties: { element, target, doubleClick: { type: "boolean", description: "Whether to perform a double click instead of a single click" } },
       required: ["target"],
     },
-    execute: async (args: { target: string; doubleClick?: boolean }) => act("browser_click", args, (el) => click(el, args.doubleClick)),
+    async execute(args: { target: string; doubleClick?: boolean }) {
+      // A frame can handle the click and disappear before reporting its result.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        return await Promise.race([
+          act("browser_click", args, (el) => click(el, args.doubleClick)),
+          new Promise<string>((resolve) => {
+            timer = setTimeout(() => resolve("Error: No click result after 30 seconds. The click may already have taken effect."), 30_000)
+          }),
+        ])
+      } finally {
+        clearTimeout(timer)
+      }
+    },
   },
   browser_type: {
     render: shown("Type text", on),

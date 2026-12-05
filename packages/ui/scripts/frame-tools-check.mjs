@@ -151,6 +151,12 @@ try {
   const other = { ...framed, browser_press_key: { ...framed.browser_press_key, answer: "threw Error: x" } }
   const counted = report("(another press_key result)", other, skips, () => {})
   check("the press_key skip excuses only its known case", counted === 1, counted)
+  await page.clock.install()
+  const lostClick = call("browser_click", { target: own + "e2" })
+  await page.frames().find((frame) => frame.url().endsWith("?n=3")).getByText("count: 1", { exact: true }).waitFor()
+  await page.clock.fastForward(30_001)
+  const timeout = await Promise.race([lostClick, new Promise((done) => setTimeout(done, 500, {}))])
+  check("a click whose frame never replies reports an unknown outcome", /may already have taken effect/.test(timeout.result), timeout)
   await outer.close()
 } finally {
   await browser.close()
