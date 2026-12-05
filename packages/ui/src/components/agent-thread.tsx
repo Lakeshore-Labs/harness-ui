@@ -2,6 +2,8 @@
 // status, slash commands, messages queued mid-run, the state stream reconnecting, subagents, the files
 // an answer changed). Inside AgentProvider; fills its parent, so give it a sized one.
 // A slot passed in `components` replaces ours; the rest stay.
+import { useEffect, useState } from "react"
+import { useAgentState } from "@harness-ui/react"
 import { CircleAlertIcon, XIcon } from "lucide-react"
 import { Alert, AlertAction, AlertDescription } from "@harness-ui/ui/components/alert"
 import { Button } from "@harness-ui/ui/components/button"
@@ -40,6 +42,20 @@ export function AgentThread({ components, ...props }: ThreadProps) {
 }
 
 // Above the composer: the state stream reconnecting after a drop, and the queued messages.
+function WaitingForPage() {
+  const calls = useAgentState()?.waitingForAppTools
+  const ids = Object.keys(calls ?? {}).sort().join(" ")
+  const [visible, setVisible] = useState("")
+  useEffect(() => {
+    if (!ids) return
+    const timer = setTimeout(() => setVisible(ids), 800)
+    return () => { clearTimeout(timer); setVisible("") }
+  }, [ids])
+  if (!ids || visible !== ids) return null
+  const names = Object.values(calls ?? {}).map((name) => name.replaceAll("_", " ")).join(", ")
+  return <p role="status" className="mb-2 text-sm text-muted-foreground">Waiting for {names} to return a result. Send a message to continue.</p>
+}
+
 function AboveComposer() {
   const { reconnecting, error, dismissError, authRequired } = useAgent()
   const { SignIn: Panel } = useThreadComponents()
@@ -60,6 +76,7 @@ function AboveComposer() {
         </Alert>
       )}
       <ConnectionState className="mb-2" phase={reconnecting ? "reconnecting" : "online"} />
+      <WaitingForPage />
       <AgentQueue />
     </>
   )
