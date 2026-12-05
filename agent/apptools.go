@@ -304,7 +304,7 @@ func (a *appTools) read() {
 // client (sampling, elicitation, roots), which the upstream's own client refuses. On an error,
 // upstream is closed.
 func newServed(ctx context.Context, id acp.McpServerAcpId, name string, upstream *mcp.ClientSession, conn *acp.ClientSideConnection, session func() *session) (*appTools, error) {
-	// The agent's initialize is answered with the upstream's instructions, MCP's word to the model on its tools.
+	// The agent's initialize and server/discover are answered with the upstream's instructions.
 	var instructions string
 	if init := upstream.InitializeResult(); init != nil {
 		instructions = init.Instructions
