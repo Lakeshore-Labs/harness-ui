@@ -63,11 +63,11 @@ func uiOf(t *mcp.Tool) string {
 	return uri
 }
 
-func newAppTools(id acp.McpServerAcpId, impl *mcp.Implementation, conn *acp.ClientSideConnection, call mcp.ToolHandler) (*appTools, error) {
+func newAppTools(id acp.McpServerAcpId, impl *mcp.Implementation, instructions string, conn *acp.ClientSideConnection, call mcp.ToolHandler) (*appTools, error) {
 	a := &appTools{id: id, name: impl.Name, acp: conn, call: call, waiting: map[jsonrpc.ID]chan *jsonrpc.Response{}, offered: map[string]string{}}
 	// Tools from the start (offered before session/new or session/load); the agent subscribes to changes.
-	a.srv = mcp.NewServer(impl,
-		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}}})
+	a.srv = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: instructions,
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}}})
 	client, server := mcp.NewInMemoryTransports()
 	ctx := context.Background() // the server lives as long as the session
 	if _, err := a.srv.Connect(ctx, server, nil); err != nil {
@@ -304,7 +304,12 @@ func (a *appTools) read() {
 // client (sampling, elicitation, roots), which the upstream's own client refuses. On an error,
 // upstream is closed.
 func newServed(ctx context.Context, id acp.McpServerAcpId, name string, upstream *mcp.ClientSession, conn *acp.ClientSideConnection, session func() *session) (*appTools, error) {
-	p, err := newAppTools(id, &mcp.Implementation{Name: name, Version: "served"}, conn, nil)
+	// The agent's initialize is answered with the upstream's instructions, MCP's word to the model on its tools.
+	var instructions string
+	if init := upstream.InitializeResult(); init != nil {
+		instructions = init.Instructions
+	}
+	p, err := newAppTools(id, &mcp.Implementation{Name: name, Version: "served"}, instructions, conn, nil)
 	if err != nil {
 		upstream.Close()
 		return nil, err

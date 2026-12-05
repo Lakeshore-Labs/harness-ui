@@ -799,7 +799,7 @@ func (a *Agent) app(ctx context.Context, sessionID string, session func() *sessi
 	var app *appTools
 	if a.opts.AppTools != nil {
 		var err error
-		app, err = newAppTools(a.mint(), a.opts.AppTools, a.conn, func(ctx context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		app, err = newAppTools(a.mint(), a.opts.AppTools, "", a.conn, func(ctx context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			agentID, _ := r.Params.Meta[toolCallKey].(string)
 			return session().appTool(ctx, r.Params.Name, json.RawMessage(r.Params.Arguments), agentID), nil
 		})

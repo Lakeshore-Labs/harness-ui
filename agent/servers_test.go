@@ -131,8 +131,10 @@ type memberKey struct{}
 // tool call, and so does its _meta, for a server whose handlers don't see that ctx; closing the
 // session closes them; a factory error refuses the open.
 func TestServers(t *testing.T) {
-	// The host's server: its tool answers with the member its connection was made for.
-	srv := mcp.NewServer(&mcp.Implementation{Name: "host"}, nil)
+	// The host's server: its tool answers with the member its connection was made for, and it tells the model
+	// how to use it.
+	const told = "Call who before you greet anyone."
+	srv := mcp.NewServer(&mcp.Implementation{Name: "host"}, &mcp.ServerOptions{Instructions: told})
 	var mu sync.Mutex
 	var handled []string // what each call's _meta named, as the host's server's handler sees it
 	var read []string    // and each resources/read's
@@ -211,6 +213,13 @@ func TestServers(t *testing.T) {
 	id, err := a.NewThread(as("alice"), agent.Open{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The agent's initialize is answered with the host server's instructions, which it may give its model.
+	init, err := conn.UnstableMessageMcp(context.Background(), acp.UnstableMessageMcpRequest{ServerId: fake.server("s1", "host"), RequestId: "2", Method: "initialize",
+		Params: map[string]json.RawMessage{"protocolVersion": json.RawMessage(`"2025-06-18"`), "clientInfo": json.RawMessage(`{"name":"agent","version":"0"}`), "capabilities": json.RawMessage(`{}`)}})
+	var initialized struct{ Instructions string }
+	if err != nil || init.Result == nil || json.Unmarshal(init.Result.Result, &initialized) != nil || initialized.Instructions != told {
+		t.Errorf("the served server's initialize: %+v, %v; want the host server's instructions, %q", initialized, err, told)
 	}
 	if got := call(t, conn, fake.server("s1", "host"), "who", "tc1"); got != "alice" {
 		t.Errorf("the tool's handler saw member %q, want alice", got)
