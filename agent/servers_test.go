@@ -131,8 +131,10 @@ type memberKey struct{}
 // tool call, and so does its _meta, for a server whose handlers don't see that ctx; closing the
 // session closes them; a factory error refuses the open.
 func TestServers(t *testing.T) {
-	// The host's server: its tool answers with the member its connection was made for.
-	srv := mcp.NewServer(&mcp.Implementation{Name: "host"}, nil)
+	// The host's server: its tool answers with the member its connection was made for, and it tells the model
+	// how to use it.
+	const told = "Call who before you greet anyone."
+	srv := mcp.NewServer(&mcp.Implementation{Name: "host"}, &mcp.ServerOptions{Instructions: told})
 	var mu sync.Mutex
 	var handled []string // what each call's _meta named, as the host's server's handler sees it
 	var read []string    // and each resources/read's
@@ -239,6 +241,15 @@ func TestServers(t *testing.T) {
 	}
 	if got := call(t, conn, fake.server("s1", "host"), "who", "tc2"); got != "bob" {
 		t.Errorf("after bob's reopen the tool's handler saw member %q, want bob", got)
+	}
+	// The agent's server/discover, MCP 2026-07-28's in place of initialize, is answered with the host server's
+	// instructions.
+	discover := acp.UnstableMessageMcpRequest{ServerId: fake.server("s1", "host"), RequestId: "4", Method: "server/discover",
+		Params: map[string]json.RawMessage{"_meta": json.RawMessage(`{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"agent","version":"0"}}`)}}
+	discovered, err := conn.UnstableMessageMcp(context.Background(), discover)
+	var described struct{ Instructions string }
+	if err != nil || discovered.Result == nil || json.Unmarshal(discovered.Result.Result, &described) != nil || described.Instructions != told {
+		t.Errorf("the served server's server/discover: %+v, %v; want the host server's instructions, %q", discovered.Result, err, told)
 	}
 
 	// No member: the factory's error refuses the open, and goes to the caller.

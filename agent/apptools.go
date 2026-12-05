@@ -63,11 +63,11 @@ func uiOf(t *mcp.Tool) string {
 	return uri
 }
 
-func newAppTools(id acp.McpServerAcpId, impl *mcp.Implementation, conn *acp.ClientSideConnection, call mcp.ToolHandler) (*appTools, error) {
+func newAppTools(id acp.McpServerAcpId, impl *mcp.Implementation, instructions string, conn *acp.ClientSideConnection, call mcp.ToolHandler) (*appTools, error) {
 	a := &appTools{id: id, name: impl.Name, acp: conn, call: call, waiting: map[jsonrpc.ID]chan *jsonrpc.Response{}, offered: map[string]string{}}
 	// Tools from the start (offered before session/new or session/load); the agent subscribes to changes.
-	a.srv = mcp.NewServer(impl,
-		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}}})
+	a.srv = mcp.NewServer(impl, &mcp.ServerOptions{Instructions: instructions,
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}}})
 	client, server := mcp.NewInMemoryTransports()
 	ctx := context.Background() // the server lives as long as the session
 	if _, err := a.srv.Connect(ctx, server, nil); err != nil {
@@ -294,17 +294,22 @@ func (a *appTools) read() {
 	}
 }
 
-// newServed serves a session's own MCP server (upstream) to the agent over the same
-// transport as the app's tools, forwarding what the agent asks of it: its tools as declared
-// (title, schemas, annotations, _meta) and its resources; a call's whole result comes back
-// (content, structuredContent, _meta). A tool with a UI (_meta.ui.resourceUri) shows it on the
-// agent's tool call. Its tools follow the upstream's when its client's ToolListChangedHandler is
-// ToolListChanged, and after each call when it advertises tools.listChanged. Not forwarded: prompts, resource templates and subscriptions, the upstream's
-// resources list_changed and progress notifications, and requests the upstream makes of its
-// client (sampling, elicitation, roots), which the upstream's own client refuses. On an error,
-// upstream is closed.
+// newServed serves a session's own MCP server (upstream) to the agent over the same transport as
+// the app's tools, forwarding what the agent asks of it: its instructions (in server/discover), its
+// tools as declared (title, schemas, annotations, _meta) and its resources; a call's whole result
+// comes back (content, structuredContent, _meta). A tool with a UI (_meta.ui.resourceUri) shows it
+// on the agent's tool call. Its tools follow the upstream's when its client's
+// ToolListChangedHandler is ToolListChanged, and after each call when it advertises
+// tools.listChanged. Not forwarded: prompts, resource templates and subscriptions, the upstream's
+// resources list_changed and progress notifications, and requests the upstream makes of its client
+// (sampling, elicitation, roots), which the upstream's own client refuses. On an error, upstream is
+// closed.
 func newServed(ctx context.Context, id acp.McpServerAcpId, name string, upstream *mcp.ClientSession, conn *acp.ClientSideConnection, session func() *session) (*appTools, error) {
-	p, err := newAppTools(id, &mcp.Implementation{Name: name, Version: "served"}, conn, nil)
+	var instructions string
+	if init := upstream.InitializeResult(); init != nil {
+		instructions = init.Instructions
+	}
+	p, err := newAppTools(id, &mcp.Implementation{Name: name, Version: "served"}, instructions, conn, nil)
 	if err != nil {
 		upstream.Close()
 		return nil, err
