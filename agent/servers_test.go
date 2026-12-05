@@ -249,6 +249,15 @@ func TestServers(t *testing.T) {
 	if got := call(t, conn, fake.server("s1", "host"), "who", "tc2"); got != "bob" {
 		t.Errorf("after bob's reopen the tool's handler saw member %q, want bob", got)
 	}
+	// An MCP 2026-07-28 agent sends server/discover in place of initialize, as Pi Durable does: it is answered
+	// with the host server's instructions too.
+	discover := acp.UnstableMessageMcpRequest{ServerId: fake.server("s1", "host"), RequestId: "4", Method: "server/discover",
+		Params: map[string]json.RawMessage{"_meta": json.RawMessage(`{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"agent","version":"0"}}`)}}
+	discovered, err := conn.UnstableMessageMcp(context.Background(), discover)
+	var described struct{ Instructions string }
+	if err != nil || discovered.Result == nil || json.Unmarshal(discovered.Result.Result, &described) != nil || described.Instructions != told {
+		t.Errorf("the served server's server/discover: %+v, %v; want the host server's instructions, %q", discovered.Result, err, told)
+	}
 
 	// No member: the factory's error refuses the open, and goes to the caller.
 	if err := a.Close(context.Background(), id); err != nil {
