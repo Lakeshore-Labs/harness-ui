@@ -100,7 +100,7 @@ func TestRestatedApps(t *testing.T) {
 }
 
 // An agent that echoes a steered message before it answers (dsh-acp) shows it once, as one that
-// doesn't (#91).
+// doesn't.
 func TestSteerEcho(t *testing.T) {
 	s := &session{tr: agui.New("s"), stateWake: make(chan struct{})}
 	s.last = &run{id: "r1", wake: make(chan struct{})}

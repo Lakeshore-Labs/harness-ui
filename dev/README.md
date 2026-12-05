@@ -15,7 +15,7 @@ own config, so recordings don't read the user's).
 
 ```sh
 npm ci --prefix dev                      # install the adapters
-set -a; . ../.env; set +a                # API keys (ANTHROPIC_API_KEY, OPENAI_API_KEY...)
+set -a; . ./.env; set +a                 # API keys (ANTHROPIC_API_KEY, OPENAI_API_KEY...)
 export CLAUDE_CONFIG_DIR=$PWD/dev/.claude-config
 
 # live: the bridge with Claude for apps/web (its dev server proxies /agent to :8100)

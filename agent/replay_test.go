@@ -94,7 +94,7 @@ func TestClientReplay(t *testing.T) {
 	for _, name := range names {
 		runs = append(runs, variant{name, ""})
 	}
-	// The page's connection to a run breaks mid-answer, and the page reloads mid-turn (#82): the
+	// The page's connection to a run breaks mid-answer, and the page reloads mid-turn: the
 	// client rejoins the run (GET /threads/{id}/stream).
 	runs = append(runs, variant{"claude-01-basic", "drop-error"}, variant{"claude-01-basic", "drop-end"}, variant{"claude-18-app-tool", "reload-mid-turn"})
 	for _, r := range runs {
