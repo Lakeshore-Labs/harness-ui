@@ -20,7 +20,7 @@ import {
 } from "@assistant-ui/react";
 import { fromAgUiMessages } from "@assistant-ui/react-ag-ui";
 import { AgentCapabilitiesSchema } from "@ag-ui/core/schemas";
-import { catchError, EMPTY, tap, throwError, timeout } from "rxjs";
+import { catchError, EMPTY, finalize, from, switchMap, tap, throwError } from "rxjs";
 
 export type DurableThread = {
   id: string;
@@ -61,6 +61,12 @@ export type Opening = { tools: RunAgentInput["tools"]; system: string };
 export class DurableHttpAgent extends HttpAgent {
   readonly baseUrl: string;
   private runId: string | undefined;
+  private resultUpload?: { thread: string; controller: AbortController };
+  /** Stop the unacknowledged upload for this conversation when a new message queues. */
+  interruptResultUpload(thread: string) {
+    if (this.resultUpload?.thread === thread) this.resultUpload.controller.abort();
+  }
+  hasQueuedMessage: () => boolean = () => false;
   // The run a restored thread reported as running, which connectAgent() rejoins.
   private runningRunIds = new Map<string, string>();
   /** The thread's AG-UI messages as it was last read (getThread), with what react-ag-ui's history leaves out of its
@@ -131,21 +137,34 @@ export class DurableHttpAgent extends HttpAgent {
     let started = false;
     const last = input.messages.at(-1);
     const pending = (input.state as DurableThread["state"])?.waitingForAppTools;
-    let stream = super.run(input);
-    // The server acknowledges an accepted run with RUN_STARTED before it calls the agent.
-    // A lost result upload must release the composer even if the connection stays open.
-    if (last?.role === "tool" && pending?.[last.toolCallId]) {
-      stream = stream.pipe(timeout({
-        first: 10_000,
-        with: () => throwError(() => new Error("The page tool result was not acknowledged. Send a message to continue.")),
-      }));
-    }
-    return stream.pipe(
+    const upload = last?.role === "tool" && pending?.[last.toolCallId]
+      ? { thread: input.threadId, controller: this.abortController } : undefined;
+    const clear = () => { if (this.resultUpload === upload) this.resultUpload = undefined; };
+    this.resultUpload = upload;
+    if (upload && this.hasQueuedMessage()) upload.controller.abort();
+    return super.run(input).pipe(
       tap((event) => {
         started = true;
+        clear(); // RUN_STARTED acknowledges delivery; the normal queue now owns the follow-up.
         if (event.type === "RUN_ERROR" && (event as { code?: string }).code === "auth_required") this.authRequired();
       }),
-      catchError((error: unknown) => (started ? EMPTY : throwError(() => error))),
+      catchError((error: unknown) => {
+        if (started) return EMPTY;
+        if (!upload || this.threadId !== input.threadId || this.runId !== input.runId || !this.hasQueuedMessage()) {
+          return throwError(() => error);
+        }
+        // The server may have accepted the result before the response was lost. Rejoin
+        // only that run. A result upload is never repeated.
+        return from(this.getThread(input.threadId)).pipe(switchMap((thread) => {
+          if (this.threadId === input.threadId && this.runId === input.runId &&
+              thread?.runId === input.runId && shouldRejoin(thread)) {
+            this.abortController = new AbortController();
+            return this.connect(input);
+          }
+          return EMPTY;
+        }));
+      }),
+      finalize(clear),
     );
   }
 

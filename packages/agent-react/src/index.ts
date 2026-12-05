@@ -339,6 +339,14 @@ export function useAgentRuntime(options: AgentOptions) {
     onError: failed,
     getRunContext: (input) => host.current.getRunContext?.(input) ?? [], // the latest, at each run
   });
+  useEffect(() => {
+    const composer = runtime.thread.composer;
+    agent.hasQueuedMessage = () => composer.getState().queue.length > 0;
+    const unsubscribe = composer.subscribe(() => {
+      if (agent.hasQueuedMessage()) agent.interruptResultUpload(agent.threadId);
+    });
+    return () => { unsubscribe(); agent.hasQueuedMessage = () => false; };
+  }, [runtime, agent]);
   // A layout effect: it runs before every passive effect, a child's too (a thread's first read).
   useLayoutEffect(() => {
     runtimeRef.current = runtime;

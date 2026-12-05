@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Lakeshore-Labs/harness-ui/agent"
+	"github.com/Lakeshore-Labs/harness-ui/internal/agui"
 )
 
 // parallelAgent is an ACP agent whose turn reports several calls of the app's "pick" tool at once
@@ -224,6 +225,11 @@ func (f *interruptedAppAgent) Prompt(ctx context.Context, req acp.PromptRequest)
 }
 
 func TestNewMessageAfterLostAppResult(t *testing.T) {
+	for _, receipt := range []bool{true, false} {
+		t.Run(fmt.Sprintf("receipt-%t", receipt), func(t *testing.T) { newMessageAfterLostAppResult(t, receipt) })
+	}
+}
+func newMessageAfterLostAppResult(t *testing.T, receipt bool) {
 	fake := &interruptedAppAgent{&parallelAgent{calls: 1, called: map[string]bool{}, answers: map[string]string{}}}
 	clientIn, agentOut := io.Pipe()
 	agentIn, clientOut := io.Pipe()
@@ -267,6 +273,10 @@ func TestNewMessageAfterLostAppResult(t *testing.T) {
 	}
 	in.RunID = "r2"
 	in.Messages = append(in.Messages, types.Message{ID: "a", Role: types.RoleAssistant, ToolCalls: []types.ToolCall{{ID: callID, Type: "function", Function: types.FunctionCall{Name: "pick", Arguments: "{}"}}}}, types.Message{ID: "u2", Role: types.RoleUser, Content: "next"})
+	if receipt {
+		last := len(in.Messages) - 1
+		in.Messages = slices.Insert(in.Messages, last, types.Message{ID: "receipt", Role: types.RoleTool, ToolCallID: callID, Content: "clicked once"})
+	}
 	next, err := a.RunThread(ctx, id, in)
 	if err != nil {
 		t.Fatal(err)
@@ -274,6 +284,9 @@ func TestNewMessageAfterLostAppResult(t *testing.T) {
 	for range next {
 	}
 	th, err := a.Thread(ctx, id, agent.Open{})
+	if receipt && !slices.ContainsFunc(th.Messages, func(m agui.Message) bool { return m["toolCallId"] == callID && m["content"] == "clicked once" }) {
+		t.Fatalf("the real result was dropped from history: %v", th.Messages)
+	}
 	if err != nil || th.Running || th.Messages[len(th.Messages)-1]["content"] != "next" {
 		t.Fatalf("next prompt did not complete: %+v, %v", th, err)
 	}

@@ -387,17 +387,19 @@ func (t *Translator) interrupt() []events.Event {
 type AppCalls map[string]string
 
 // PendingAppCalls returns the calls only if every pending request is an eligible frontend
-// call already shown to the client. A permission or an as-yet unseen request prevents recovery.
+// call. Only calls already shown need to be matched against the incoming conversation.
 func (t *Translator) PendingAppCalls(eligible func(string) bool) AppCalls {
 	if eligible == nil || t.Running() || len(t.pending) == 0 {
 		return nil
 	}
 	calls := AppCalls{}
 	for _, p := range t.pending {
-		if p.call == nil || !p.call.shown || !eligible(p.call.name) {
+		if p.call == nil || !eligible(p.call.name) {
 			return nil
 		}
-		calls[p.interrupt.ID] = p.call.name
+		if p.call.shown {
+			calls[p.interrupt.ID] = p.call.name
+		}
 	}
 	return calls
 }

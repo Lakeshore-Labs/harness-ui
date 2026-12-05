@@ -9,18 +9,22 @@ import (
 
 func TestPendingPageCalls(t *testing.T) {
 	for _, tc := range []struct {
-		name           string
-		approve, stale bool
-		want           bool
+		name                     string
+		approve, stale, parallel bool
+		want                     bool
 	}{
-		{"unanswered browser click", false, false, true},
-		{"another tab saw an older click", false, true, false},
-		{"a permission is also waiting", true, false, false},
+		{"another eligible call arrived between runs", false, false, true, true},
+		{"unanswered browser click", false, false, false, true},
+		{"another tab saw an older click", false, true, false, false},
+		{"a permission is also waiting", true, false, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tr := New("s")
 			tr.Start(types.RunAgentInput{ThreadID: "s", RunID: "r"})
 			id, _ := tr.AppToolCall("browser_click", nil, "click1")
+			if tc.parallel {
+				tr.AppToolCall("browser_click", nil, "click2")
+			}
 			if tc.approve {
 				tr.Permission(acp.RequestPermissionRequest{ToolCall: acp.ToolCallUpdate{ToolCallId: "write"}})
 			}

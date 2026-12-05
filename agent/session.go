@@ -34,6 +34,7 @@ type session struct {
 	loaded  sync.Once // the session is live: created here, or loaded from the harness
 	loadErr error
 
+	received      []agui.Message // frontend results carried by the message that interrupted this turn
 	interruptible func(string) bool
 	turnDone      chan struct{} // closed when the ACP prompt returns
 	mu            sync.Mutex    // orders the translator's input: updates, run start, run end
@@ -71,6 +72,11 @@ func (s *session) stateChanged() {
 func (s *session) emit(out []events.Event) {
 	if s.last == nil {
 		return
+	}
+	if len(out) > 0 {
+		if _, ok := out[len(out)-1].(*events.RunFinishedEvent); ok && len(s.tr.PendingAppCalls(s.interruptible)) > 0 {
+			out = slices.Insert(out, len(out)-1, events.Event(events.NewStateSnapshotEvent(s.show())))
+		}
 	}
 	s.last.mu.Lock()
 	finished := s.last.done
@@ -131,8 +137,19 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 		return nil, ErrBusy
 	}
 	if s.prompting && len(prompt.Prompt) > 0 {
-		if !s.tr.PendingAppCalls(s.interruptible).SeenIn(in.Messages) {
+		calls := s.tr.PendingAppCalls(s.interruptible)
+		if !calls.SeenIn(in.Messages) {
 			return nil, ErrTurn
+		}
+		// The page may still have the actual result even though its first POST was lost.
+		for _, m := range in.Messages {
+			id := m.ToolCallID
+			if m.Role == types.RoleTool && calls[id] != "" && s.asked[id] != nil {
+				s.asked[id] <- agui.Answer{Tool: &m}
+				delete(s.asked, id)
+				s.tr.Withdraw(id)
+				s.received = append(s.received, message(m))
+			}
 		}
 		ended := s.turnDone
 		if err := s.cancel(ctx); err != nil {
@@ -309,6 +326,12 @@ func (s *session) prompt(changes []agui.ConfigChange, prompt acp.PromptRequest) 
 	} else {
 		s.emit(s.tr.Finish(res))
 	}
+	if len(s.received) > 0 {
+		s.fold()
+		s.messages = append(s.messages, s.received...)
+		s.received = nil
+		s.restate = true
+	}
 }
 
 // configure sets the config options the client changed (session/set_config_option), showing the
@@ -483,7 +506,7 @@ func (s *session) mcpApp(server, name, agentID string, args json.RawMessage, uri
 func (s *session) appTool(ctx context.Context, name string, args json.RawMessage, agentID string) *mcp.CallToolResult {
 	a, ok := s.ask(ctx, func() (string, []events.Event) { return s.tr.AppToolCall(name, args, agentID) })
 	if !ok {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "cancelled: the turn ended before the app answered"}}}
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "the turn ended before the app answered; the action may already have taken effect"}}}
 	}
 	if a.Tool.Error != "" {
 		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: a.Tool.Error}}}
@@ -530,11 +553,6 @@ func (s *session) ask(ctx context.Context, open func() (string, []events.Event))
 	id, out := open()
 	ch := make(chan agui.Answer, 1)
 	s.asked[id] = ch
-	if len(out) > 0 && len(s.tr.PendingAppCalls(s.interruptible)) > 0 {
-		// The client can remain inside its next request if the upload of this result stalls.
-		// Give it the waiting state in the handoff itself, before RUN_FINISHED.
-		out = slices.Insert(out, len(out)-1, events.Event(events.NewStateSnapshotEvent(s.show())))
-	}
 	s.emit(out)
 	s.stateChanged()
 	s.mu.Unlock()
