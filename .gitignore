@@ -43,7 +43,7 @@ dev/workspace/*
 /bin
 /screenshots
 
-# restored by `npx skills install` from skills-lock.json
+# agent skills a contributor installs locally
 .agents/skills/
 .claude/skills/
 

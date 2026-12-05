@@ -40,40 +40,21 @@ assistant-ui. Hosts such as appbox use it, but it knows nothing about any of the
   - it runs every frontend tool call it's shown that has no result;
   - it never runs a call that an interrupt names, even once that's allowed.
 
-  So a page-tool call is shown only once its MCP call arrives (PR #7), and an approval card is
-  never tied to one (PR #13).
+  So a page-tool call is shown only once its MCP call arrives, and an approval card is never tied
+  to one.
 - **Encode forwarded MCP params with `SetEscapeHTML(false)`**, because `json.Marshal` escapes HTML.
-- **Project skills aren't in git.** `npx skills install` restores them from `skills-lock.json`.
 - **Recordings carry no personal data.** The taps scrub emails and home paths as they record
   (`traffic/scrub.mjs`), and `TestNoPrivateData` fails on anything that gets in another way.
 - **zsh doesn't split `$VAR` into words.** Use explicit arguments or `xargs`.
 
 ## Running real harnesses
 
-- **Claude Code:** unset `ANTHROPIC_API_KEY`, then use OAuth:
-  `CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.agentbox/accounts/<account>/oauth-token)"
-  CLAUDE_CONFIG_DIR=$PWD/dev/.claude-config`.
-- **The model keys are in this checkout's `.env`** (gitignored; a worktree reads the main checkout's,
-  `~/Work/Lakeshore-Labs/harness-ui/.env`). Pi Durable tests and recordings use Gemini (`GEMINI_API_KEY`),
-  not the Anthropic key. Read just the line you need (`grep '^GEMINI_API_KEY=' .env`), and never print it.
+- **Claude Code:** unset `ANTHROPIC_API_KEY` to use your subscription's OAuth token
+  (`CLAUDE_CODE_OAUTH_TOKEN`), with `CLAUDE_CONFIG_DIR=$PWD/dev/.claude-config`.
+- **Model keys go in a `.env` at the checkout's root** (gitignored). Read just the line you need
+  (`grep '^GEMINI_API_KEY=' .env`), and never print it.
 - **Global installs and `~/.claude`** stay as they are.
 
-## Delegating
+## Known edge
 
-Reviews, mechanical changes and test runs go to **worker lanes**: headless `claude -p` runs on
-another of the user's accounts, each in its own worktree. Follow
-`~/Work/Lakeshore-Labs/appbox/.claude/skills/spawning-worker-lanes`, and review each diff before
-merging. Subagents run Sonnet, never Haiku.
-
-## Related repos
-
-- **`Lakeshore-Labs/pi-durable-go`:** Pi Durable, a harness in Go. Only `examples/host` embeds it
-  (in-process, through `agent.New`'s ACP stream) and pins it by commit; the library and the CLI
-  know no harness.
-- **`docs/research/`:** the survey from before this repo existed, covering other hosts and
-  harness interfaces.
-
-## Open work
-
-Tracked in GitHub issue #12. Known edge: pressing Stop while a new thread is being created may
-still create and run it.
+Pressing Stop while a new thread is being created may still create and run it.
