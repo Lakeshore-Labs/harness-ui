@@ -147,3 +147,29 @@ func TestClientLeavesWhileTurnIsCancelled(t *testing.T) {
 		t.Fatal("the waiting turn got no session/cancel")
 	}
 }
+
+// A page that opens a thread whose turn waits on frontend calls is given no run to rejoin: a
+// rejoined run would show it the calls again, and react-ag-ui runs every frontend call it is shown
+// without a result, though the page before it may have run them. It gets the history with the
+// calls unanswered, as CopilotKit restores a thread without running its tools; the user's next
+// message answers them and continues the thread.
+func TestThreadWaitingOnFrontendCallsHasNoRunToRejoin(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	_, a, in, call := pendingCall(ctx, t)
+	th, err := a.Thread(ctx, in.ThreadID, agent.Open{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Running || th.RunID != nil {
+		t.Errorf("the thread reports running=%t and run %v, want no run to rejoin", th.Running, th.RunID)
+	}
+	asked := slices.ContainsFunc(th.Messages, func(m agui.Message) bool {
+		calls, _ := m["toolCalls"].([]any)
+		return m["role"] == "assistant" && slices.ContainsFunc(calls, func(c any) bool { return c.(map[string]any)["id"] == call })
+	})
+	answered := slices.ContainsFunc(th.Messages, func(m agui.Message) bool { return m["role"] == "tool" && m["toolCallId"] == call })
+	if !asked || answered {
+		t.Errorf("the history has the call: %t, and an answer to it: %t, want the call unanswered: %v", asked, answered, th.Messages)
+	}
+}

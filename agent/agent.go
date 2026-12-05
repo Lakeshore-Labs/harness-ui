@@ -450,9 +450,14 @@ func (a *Agent) Thread(ctx context.Context, id string, o Open) (Thread, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := Thread{ID: id, Messages: append([]agui.Message{}, s.messages...), Running: s.prompting, State: s.tr.Show()}
+	// Running is a run the client rejoins. A turn that waits only on frontend calls has none: its
+	// run finished, and a client that rejoined it would be shown the calls again and run them
+	// (react-ag-ui runs every frontend call it is shown without a result), though the page before it
+	// may have run them already. It gets the history with the calls unanswered, as CopilotKit
+	// restores a thread without running its tools (run-handler.ts, toolExecutionMode "restore").
+	t := Thread{ID: id, Messages: append([]agui.Message{}, s.messages...), Running: s.prompting && !s.tr.AwaitsCalls(), State: s.tr.Show()}
 	if s.last != nil {
-		if s.prompting {
+		if t.Running {
 			t.RunID = &s.last.id
 		} else {
 			t.Messages = agui.Fold(t.Messages, s.last.events)

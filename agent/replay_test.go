@@ -46,7 +46,7 @@ func TestReplay(t *testing.T) {
 			if name == "claude-40-subagent-stop" {
 				t.Skip("the page left its only run at Stop and never rejoined: nothing of the run to compare; its golden test is the check")
 			}
-			replay(t, filepath.Join(traffic, name), func(url string) *exec.Cmd {
+			replay(t, filepath.Join(traffic, name), true, func(url string) *exec.Cmd {
 				return exec.Command("node", filepath.Join(traffic, "replay-check.mjs"), filepath.Join(traffic, name), url, golden)
 			})
 		})
@@ -63,7 +63,7 @@ func TestSignIn(t *testing.T) {
 	dirs, _ := filepath.Glob(filepath.Join(traffic, "*-sign-in"))
 	for _, dir := range dirs {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
-			replay(t, dir, func(url string) *exec.Cmd {
+			replay(t, dir, true, func(url string) *exec.Cmd {
 				return exec.Command("node", filepath.Join(traffic, "sign-in-check.mjs"), dir, url)
 			})
 		})
@@ -94,8 +94,9 @@ func TestClientReplay(t *testing.T) {
 	for _, name := range names {
 		runs = append(runs, variant{name, ""})
 	}
-	// The page's connection to a run breaks mid-answer, and the page reloads mid-turn: the
-	// client rejoins the run (GET /threads/{id}/stream).
+	// The page's connection to a run breaks mid-answer: the client rejoins the run (GET
+	// /threads/{id}/stream). The page reloads while the turn waits on a page tool: it has no run to
+	// rejoin and runs nothing.
 	runs = append(runs, variant{"claude-01-basic", "drop-error"}, variant{"claude-01-basic", "drop-end"}, variant{"claude-18-app-tool", "reload-mid-turn"})
 	for _, r := range runs {
 		label := r.name
@@ -109,7 +110,9 @@ func TestClientReplay(t *testing.T) {
 			if why := skip[r.name]; why != "" {
 				t.Skip(why)
 			}
-			replay(t, filepath.Join(traffic, r.name), func(url string) *exec.Cmd {
+			// A page reopened while the turn waits on its tool sends no result, so the recording
+			// is not played to its end.
+			replay(t, filepath.Join(traffic, r.name), r.mode != "reload-mid-turn", func(url string) *exec.Cmd {
 				c := exec.Command("node", "test/client-check.mjs", filepath.Join("..", "..", "traffic", r.name), url)
 				c.Dir = "../packages/agent-react"
 				c.Env = append(os.Environ(), "MODE="+r.mode)
@@ -134,7 +137,7 @@ func verdict(out []byte) bool {
 	return false // no verdict: the check did not finish
 }
 
-func replay(t *testing.T, dir string, check func(url string) *exec.Cmd) {
+func replay(t *testing.T, dir string, whole bool, check func(url string) *exec.Cmd) {
 	harness := exec.Command("node", filepath.Join(traffic, "replay-agent.mjs"), filepath.Join(dir, "acp.jsonl"))
 	stdin, _ := harness.StdinPipe()
 	stdout, _ := harness.StdoutPipe()
@@ -176,6 +179,9 @@ func replay(t *testing.T, dir string, check func(url string) *exec.Cmd) {
 	out, err := check(srv.URL).CombinedOutput()
 	if err != nil || !verdict(out) {
 		t.Fatalf("%s", out)
+	}
+	if !whole {
+		return
 	}
 	select {
 	case <-done:

@@ -43,7 +43,8 @@ const [dir, base] = process.argv.slice(2)
 // MODE: drop-error or drop-end (the first run's stream breaks after the answer's first words, by a
 // network error or an early end: the client rejoins the run, as useDurableTakeover does), or
 // reload-mid-turn (the page reloads while the agent waits on a page tool: the first client can't
-// run it; a new one opens the thread, rejoins the run, and runs the tool once).
+// run it; a new one opens the thread, is given no run to rejoin, and runs nothing: the page before
+// it may have run the tool, so the call shows unanswered until the user's next message).
 const MODE = process.env.MODE ?? ""
 const failures = []
 // The verdict, one JSON line: ok when the failures are exactly the scenario's KNOWN ones (known.mjs).
@@ -314,7 +315,7 @@ for (const [k, q] of reqs.entries()) {
       client = await mount(id)
       reloaded = true
       await client.settle()
-      continue
+      break // the recording goes on with the tool's result, which a reopened page does not send
     }
     // Stop or a steer comes once the run showed what the page had seen; else the run runs out.
     if (!later.some((n) => /\/cancel|\/steer$/.test(n.path) && !later.slice(0, later.indexOf(n)).some(isRun))) await client.settle()
@@ -383,9 +384,10 @@ if (threadId) {
     if (text(live) !== text(reloaded)) failures.push(`the rejoined answer ${JSON.stringify(text(live))} is not the whole answer ${JSON.stringify(text(reloaded))}`)
     if (liveStatus !== "complete") failures.push(`the rejoined answer ends ${liveStatus}, not complete`)
   }
-  // Reopened while the agent waits on the page tool, the thread is running: the client rejoins its run.
-  if (MODE === "reload-mid-turn" && !streams.some((x) => /\/stream$/.test(x.path))) failures.push("the reopened client never rejoined the run (GET /threads/{id}/stream)")
-  if (MODE === "reload-mid-turn" && executed.size !== 1) failures.push(`the page tool ran for ${executed.size} calls, not the one pending`)
+  // Reopened while the agent waits on the page tool, the thread has no run to rejoin, and the tool does not run.
+  if (MODE === "reload-mid-turn" && streams.some((x) => /\/stream$/.test(x.path))) failures.push("the reopened client rejoined the run that waits on the page tool (GET /threads/{id}/stream)")
+  if (MODE === "reload-mid-turn" && executed.size !== 0) failures.push(`the page tool ran for ${executed.size} calls in a reopened page`)
+  if (MODE === "reload-mid-turn" && !live.some((m) => m.parts.some((p) => p.toolCallId))) failures.push("the reopened page does not show the unanswered call")
 }
 for (const [id, n] of executed) {
   if (n > 1) failures.push(`app tool call ${id} ran ${n} times`)
