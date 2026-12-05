@@ -41,7 +41,6 @@ type appCall struct {
 	byID           bool
 	name           string
 	args           json.RawMessage
-	shown          bool
 	started, ended bool
 }
 
@@ -180,8 +179,8 @@ func (t *Translator) calling(c *toolCall) bool {
 		if p.call == nil || p.call.started || p.call.name != c.app {
 			continue
 		}
-		if p.call.byID && p.interrupt.ID == string(c.ToolCallId) || !p.call.byID && p.call.shown && sameArgs(c.RawInput, p.call.args) {
-			p.call.started = p.call.shown // shown: its START went out; else it goes out when shown
+		if p.call.byID && p.interrupt.ID == string(c.ToolCallId) || !p.call.byID && p.shown && sameArgs(c.RawInput, p.call.args) {
+			p.call.started = p.shown // shown: its START went out; else it goes out when shown
 			return true
 		}
 	}
@@ -353,6 +352,7 @@ func (t *Translator) interrupt() []events.Event {
 	var interrupts []types.Interrupt
 	var calls []string
 	for _, p := range t.pending {
+		first := !p.shown
 		p.shown = true
 		c := p.call
 		if c == nil {
@@ -360,8 +360,7 @@ func (t *Translator) interrupt() []events.Event {
 			continue
 		}
 		calls = append(calls, p.interrupt.ID)
-		if !c.shown {
-			c.shown = true
+		if first {
 			if !c.started {
 				out = append(out, t.toolCallStart(acp.ToolCallId(p.interrupt.ID), c.name)...)
 			}

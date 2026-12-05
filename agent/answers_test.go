@@ -39,6 +39,7 @@ func TestAnswerOfCancelledTurnInHistory(t *testing.T) {
 			cancel() // the client leaves while the bridge waits for the turn to end
 			in := types.RunAgentInput{ThreadID: "t", RunID: "r2", Messages: []types.Message{
 				{ID: "answer", Role: types.RoleTool, ToolCallID: call, Content: "cancelled", Error: "cancelled"},
+				{ID: "again", Role: types.RoleTool, ToolCallID: call, Content: "cancelled", Error: "cancelled"}, // a repeat is not a second answer
 				{ID: "u2", Role: types.RoleUser, Content: "next"}}}
 			if _, err := s.start(gone, in, acp.PromptRequest{Prompt: []acp.ContentBlock{acp.TextBlock("next")}}); !errors.Is(err, context.Canceled) {
 				t.Fatalf("start: %v, want the request's cancellation", err)
