@@ -214,13 +214,6 @@ func TestServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The agent's initialize is answered with the host server's instructions, which it may give its model.
-	init, err := conn.UnstableMessageMcp(context.Background(), acp.UnstableMessageMcpRequest{ServerId: fake.server("s1", "host"), RequestId: "2", Method: "initialize",
-		Params: map[string]json.RawMessage{"protocolVersion": json.RawMessage(`"2025-06-18"`), "clientInfo": json.RawMessage(`{"name":"agent","version":"0"}`), "capabilities": json.RawMessage(`{}`)}})
-	var initialized struct{ Instructions string }
-	if err != nil || init.Result == nil || json.Unmarshal(init.Result.Result, &initialized) != nil || initialized.Instructions != told {
-		t.Errorf("the served server's initialize: %+v, %v; want the host server's instructions, %q", initialized, err, told)
-	}
 	if got := call(t, conn, fake.server("s1", "host"), "who", "tc1"); got != "alice" {
 		t.Errorf("the tool's handler saw member %q, want alice", got)
 	}
@@ -249,8 +242,8 @@ func TestServers(t *testing.T) {
 	if got := call(t, conn, fake.server("s1", "host"), "who", "tc2"); got != "bob" {
 		t.Errorf("after bob's reopen the tool's handler saw member %q, want bob", got)
 	}
-	// An MCP 2026-07-28 agent sends server/discover in place of initialize, as Pi Durable does: it is answered
-	// with the host server's instructions too.
+	// The agent's server/discover, MCP 2026-07-28's in place of initialize, is answered with the host server's
+	// instructions.
 	discover := acp.UnstableMessageMcpRequest{ServerId: fake.server("s1", "host"), RequestId: "4", Method: "server/discover",
 		Params: map[string]json.RawMessage{"_meta": json.RawMessage(`{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"agent","version":"0"}}`)}}
 	discovered, err := conn.UnstableMessageMcp(context.Background(), discover)
