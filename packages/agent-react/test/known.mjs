@@ -167,12 +167,6 @@ export const KNOWN = {
       "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01MmARJaoturA9Lg1cRzX6Q2-message [toolu_01MmARJaoturA9Lg1cRzX6Q2] [agui-activity/acp:tool] [toolu_01XwMLRgDjzB4RBUgUcLWRVX]\n    assistant toolu_01FczDSRNP1NqYVDrWTqrNaK-message [toolu_01FczDSRNP1NqYVDrWTqrNaK]\n    assistant run3-1\n  reloaded thread:\n    user <client>\n    assistant toolu_01MmARJaoturA9Lg1cRzX6Q2-message [toolu_01MmARJaoturA9Lg1cRzX6Q2] [toolu_01XwMLRgDjzB4RBUgUcLWRVX] [agui-activity/acp:tool]\n    assistant toolu_01FczDSRNP1NqYVDrWTqrNaK-message [toolu_01FczDSRNP1NqYVDrWTqrNaK]\n    assistant run3-1",
     ],
   },
-  "claude-18-app-tool (reload-mid-turn)": {
-    reason: toolActivityOrder,
-    failures: [
-      "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ-message [toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ] [agui-activity/acp:tool] [toolu_016M1x2Z823g3DvRteUcEwHX]\n    assistant run2-1\n  reloaded thread:\n    user <client>\n    assistant toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ-message [toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ] [toolu_016M1x2Z823g3DvRteUcEwHX] [agui-activity/acp:tool]\n    assistant run2-1",
-    ],
-  },
   "claude-18-app-tool": {
     reason: toolActivityOrder,
     failures: [
