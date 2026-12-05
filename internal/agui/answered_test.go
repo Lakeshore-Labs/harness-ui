@@ -57,3 +57,38 @@ func TestAnswered(t *testing.T) {
 		})
 	}
 }
+
+// AwaitsCalls is true while the turn waits only on frontend calls the client was shown.
+func TestAwaitsCalls(t *testing.T) {
+	permission := acp.RequestPermissionRequest{ToolCall: acp.ToolCallUpdate{ToolCallId: "write"}}
+	for _, c := range []struct {
+		name string
+		open func(*Translator)
+		want bool
+	}{
+		{"nothing is open", func(*Translator) {}, false},
+		{"a call the client was shown", func(tr *Translator) { tr.AppToolCall("pick", nil, "") }, true},
+		{"and a call that came after the run finished", func(tr *Translator) {
+			tr.AppToolCall("pick", nil, "")
+			tr.AppToolCall("pick", []byte(`{"n":2}`), "")
+		}, true},
+		{"and a permission the client was shown", func(tr *Translator) {
+			tr.AppToolCall("pick", nil, "")
+			tr.Permission(permission)
+			tr.Start(types.RunAgentInput{ThreadID: "s", RunID: "r2"}) // ends naming both
+		}, false},
+		{"and a permission that came after the run finished", func(tr *Translator) {
+			tr.AppToolCall("pick", nil, "")
+			tr.Permission(permission) // no run is open: the client is not shown it
+		}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tr := New("s")
+			tr.Start(types.RunAgentInput{ThreadID: "s", RunID: "r"})
+			c.open(tr)
+			if got := tr.AwaitsCalls(); got != c.want {
+				t.Errorf("AwaitsCalls() = %t, want %t (run open: %t, %d requests)", got, c.want, tr.Running(), len(tr.pending))
+			}
+		})
+	}
+}

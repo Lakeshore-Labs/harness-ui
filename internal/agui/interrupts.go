@@ -385,7 +385,8 @@ func (t *Translator) interrupt() []events.Event {
 }
 
 // AwaitsCalls reports whether the turn waits only on frontend calls the client was shown: the run
-// that showed them has finished, and nothing but their answers continues the thread.
+// that showed them has finished (a run's end is what shows a request), and nothing but their
+// answers continues the thread.
 func (t *Translator) AwaitsCalls() bool {
 	calls := false
 	for _, p := range t.pending {
@@ -397,7 +398,7 @@ func (t *Translator) AwaitsCalls() bool {
 		}
 		calls = true
 	}
-	return calls && t.runID == ""
+	return calls
 }
 
 // Answered takes the open requests when the tool messages answer every one the client was shown:

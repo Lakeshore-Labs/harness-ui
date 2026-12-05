@@ -431,8 +431,9 @@ func diff(from, to map[string]json.RawMessage) []events.JSONPatchOperation {
 	return ops
 }
 
-// Thread is a thread as a client restores it: the transcript, whether a turn is in progress
-// (also while it waits for the user) with its current run, which Connect replays, and the state.
+// Thread is a thread as a client restores it: the transcript, whether it has a run to rejoin
+// (a turn in progress, also while it waits for the user, but not while it waits only on frontend
+// calls) with that run, which Connect replays, and the state.
 type Thread struct {
 	ID       string         `json:"id"`
 	Messages []agui.Message `json:"messages"`

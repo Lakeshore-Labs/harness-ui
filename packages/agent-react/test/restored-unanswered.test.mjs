@@ -31,7 +31,8 @@ const { AssistantRuntimeProvider, useAssistantTool } = await import("@assistant-
 const { useAgentRuntime } = await import(join(dirname(fileURLToPath(import.meta.url)), "../src/index.ts"))
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms))
 
-test("a restored page does not run an unanswered frontend call, and the next message answers it", { timeout: 30000 }, async (t) => {
+for (const how of ["opened by its address", "chosen from the thread list"])
+test(`a thread ${how} does not run an unanswered frontend call, and the next message answers it`, { timeout: 30000 }, async (t) => {
   t.mock.method(console, "warn", () => {})
   const requests = []
   const runs = []
@@ -102,13 +103,17 @@ test("a restored page does not run an unanswered frontend call, and the next mes
   }
   const host = {}
   function App() {
-    const agent = useAgentRuntime({ url: "http://reload.test", fetch, threadId: "t1" })
+    const agent = useAgentRuntime({ url: "http://reload.test", fetch, ...(how === "opened by its address" && { threadId: "t1" }) })
     host.runtime = agent.runtime
     return createElement(AssistantRuntimeProvider, { runtime: agent.runtime }, createElement(ClickTool))
   }
   const root = createRoot(dom.window.document.createElement("div"))
   root.render(createElement(App))
   await tick(1000)
+  if (how === "chosen from the thread list") {
+    await host.runtime.threads.switchToThread("t1")
+    await tick(1000)
+  }
   const before = executed
   host.runtime.thread.composer.setText("try again")
   await host.runtime.thread.composer.send()
