@@ -42,7 +42,7 @@ mux.Handle("/agent/", http.StripPrefix("/agent", server.Handler(
   threads), and use `agent.Options.Open` (each session's own MCP servers and system prompt, with
   `agent.Elicit` answering those servers' questions in the thread). The harness owns the history
   and the thread list (ACP `session/list` and `session/load`); harness-ui stores nothing. See
-  [examples/host/README.md](../examples/host/README.md) for a complete multi-user host.
+  [examples/host/README.md](../examples/host/README.md) for a complete multi-user host (it depends on Lakeshore Labs modules that are not public, so it builds only with access to them).
 - **Serving the demo web bundle:** `web.Handler` serves the embedded build gzipped (`statigz`): big
   files are compressed at build time and sent as they are to browsers that take gzip.
 

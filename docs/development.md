@@ -1,8 +1,8 @@
 # Working on harness-ui
 
 Requirements: Go 1.26, Node 20.19+ (Node 22.18+ for `TestClientReplay`), pnpm 11. `examples/host`
-embeds pi-durable-go: until it is public, building it needs `GOPRIVATE=github.com/Lakeshore-Labs`
-and git access to it.
+depends on Lakeshore Labs modules that are not public (pi-durable-go, databox), so it builds only with
+`GOPRIVATE=github.com/Lakeshore-Labs` and git access to them.
 
 ```sh
 pnpm install

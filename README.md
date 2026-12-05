@@ -3,7 +3,7 @@
 <h1>harness-ui</h1>
 
 <p><strong>A web UI for any coding agent that speaks the Agent Client Protocol.</strong><br>
-Claude Code, Codex, Pi and Antigravity, in one chat, from a Go library and React packages.</p>
+Claude Code, Codex, Pi, Antigravity or any other ACP agent, from a Go library and React packages.</p>
 
 </div>
 
@@ -34,7 +34,7 @@ packages/ui, packages/agent-react                       agent, server           
 
 ## Screenshots
 
-**Approvals.** Pi asks before running a command; the card offers the harness's own choices.
+**Approvals.** Pi asks before calling a tool; the card offers the harness's own choices.
 
 ![Pi's code-mode script and a Run command approval card](docs/images/approve.jpg)
 
@@ -50,14 +50,16 @@ tests replay.
 
 ## Quick start
 
-Run the UI on a harness. `harness-ui` starts the agent and serves the UI and the agent from one port; the agent's
-command goes after `--`.
+Run the UI on a harness. `harness-ui` starts the agent and serves the UI and the agent from one port. Give the
+agent's command after `--`; flags go before it.
 
 ```sh
 make build                                                         # the UI, then bin/harness-ui
 bin/harness-ui -cwd ~/my-project -- npx -y @agentclientprotocol/claude-agent-acp
 # harness-ui on http://localhost:8100
 ```
+
+Open the address. The UI is at `/` and the agent's routes are under `/agent`.
 
 | Harness | Command after `--` | Needs |
 |---|---|---|
@@ -66,13 +68,25 @@ bin/harness-ui -cwd ~/my-project -- npx -y @agentclientprotocol/claude-agent-acp
 | Antigravity | `agy acp` | Antigravity CLI (`agy`); sign in once with `agy acp --login` |
 | Pi | `npx -y @openma/pi-acp` | Node; Pi's own config and sign-in (`~/.pi/agent`) |
 
-Each harness's tools act on this machine, as you, starting in `-cwd`. Any other AG-UI client (CopilotKit, AG-UI's dojo,
-`HttpAgent`) can use the same agent at `http://localhost:8100/agent`.
+Each harness's tools act on this machine, as you, starting in `-cwd`.
+
+A signed-out harness can be signed in from the page: it offers the harness's own methods (ACP
+`authMethods`), such as Codex's ChatGPT device code, Pi's (pi-acp) provider logins, or Claude's
+subscription login, which the CLI runs as the harness's own login command.
+
+Any other AG-UI client (CopilotKit, AG-UI's dojo, `HttpAgent`) can use the harness too: point it at
+`http://localhost:8100/agent`, or keep the URL it already has with `-addr` and `-agui <path>`.
+
+Over plain HTTP, browsers open at most six connections to one host, and each open chat tab keeps
+up to three streaming (its thread's state, a run, a rejoined run). With several tabs on one
+`harness-ui`, requests queue behind those streams. Behind HTTPS (HTTP/2, as any deployed host
+serves it) there is no such limit.
 
 ## Examples
 
 - **[Agent workbench](examples/workbench/README.md)**: Claude Code, Codex, Pi and Antigravity side by side in one
-  window, with one shared prompt and a pane per agent (the picture at the top). `make workbench`.
+  window, with one shared prompt and a pane per agent (the picture at the top). After installing the adapters and
+  signing in, run `make workbench` and open the printed local address.
 - **[A multi-user host](examples/host/README.md)**: several people, each with their own threads, files and computer,
   and the desktop with the chat in its sidebar. It depends on Lakeshore Labs modules that are not public.
 - **[The web app](apps/web)**: the UI `harness-ui` serves, built from the React packages.
@@ -90,7 +104,7 @@ covers the Go server, the React packages, MCP Apps and page tools, and voice.
 | `-addr` | `:8100` | Listen address |
 | `-agui` | `/agent` | Plain AG-UI endpoint path (`POST` a `RunAgentInput`) |
 | `-cwd` | `.` | The agent's working directory |
-| `-system "<text>"`, `-system-file <path>` | | Instructions added to the harness's own (ACP's session system prompt, append mode). Claude Code, Codex and Pi Durable take it; a harness that doesn't advertise it refuses to start |
+| `-system "<text>"`, `-system-file <path>` | | Instructions added to the harness's own (ACP's session system prompt, append mode). Claude Code and Codex take it; a harness that doesn't advertise it refuses to start |
 | `-mcp "name command args..."` | | A stdio MCP server for every session; repeatable |
 | `-mcp-serve "name command args..."`, `"name https://..."` | | An MCP server served through the bridge so its tools' own UI shows; repeatable (an HTTP server's bearer token comes from `$MCP_SERVE_TOKEN`) |
 | `-app-tools` | `web` | The MCP server name the agent sees the page's own tools under (`""`: none) |
