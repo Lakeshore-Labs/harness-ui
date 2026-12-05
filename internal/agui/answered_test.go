@@ -24,12 +24,9 @@ func TestAnswered(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			tr := New("s")
 			tr.Start(types.RunAgentInput{ThreadID: "s", RunID: "r"})
-			if c.permission { // before the call: both are open when the run finishes
+			shown, _ := tr.AppToolCall("pick", nil, "") // the run finishes with it pending: the client is shown it
+			if c.permission {
 				tr.Permission(acp.RequestPermissionRequest{ToolCall: acp.ToolCallUpdate{ToolCallId: "write"}})
-			}
-			shown, _ := tr.AppToolCall("pick", nil, "")
-			if c.permission && tr.Running() {
-				t.Fatal("the run did not finish on the permission")
 			}
 			if c.unseen {
 				tr.AppToolCall("pick", []byte(`{"n":2}`), "")

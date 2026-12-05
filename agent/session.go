@@ -145,7 +145,7 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 			}
 		}
 		ended := s.turnEnded
-		if err := s.cancel(ctx); err != nil {
+		if err := s.cancel(context.WithoutCancel(ctx)); err != nil { // the cancel goes even if the client has left
 			return nil, err
 		}
 		s.mu.Unlock()
@@ -316,6 +316,9 @@ func (s *session) prompt(changes []agui.ConfigChange, prompt acp.PromptRequest) 
 		s.emit(s.tr.Fail(err))
 	} else {
 		s.emit(s.tr.Finish(res))
+	}
+	if len(s.answers) > 0 { // the turn ended with nothing more: the history still takes its answers
+		s.fold()
 	}
 }
 
