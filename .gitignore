@@ -49,3 +49,4 @@ dev/workspace/*
 
 # a Go build of the example host
 examples/host/host
+examples/memory/memory
