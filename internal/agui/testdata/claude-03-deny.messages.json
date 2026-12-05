@@ -1,0 +1,65 @@
+[
+ {
+  "id": "toolu_01JgpRa2aE7uSbHDfFJ3EDSA-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"git init rec-deny\",\"description\":\"Initialize a new git repo in rec-deny\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_01JgpRa2aE7uSbHDfFJ3EDSA",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "content": {
+      "text": "Initialize a new git repo in rec-deny",
+      "type": "text"
+     },
+     "type": "content"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "git init rec-deny",
+   "toolCallId": "toolu_01JgpRa2aE7uSbHDfFJ3EDSA"
+  },
+  "id": "tool-toolu_01JgpRa2aE7uSbHDfFJ3EDSA",
+  "role": "activity"
+ },
+ {
+  "content": "```\nUser refused permission to run tool\n```",
+  "error": "```\nUser refused permission to run tool\n```",
+  "id": "TYwjVRQ-1",
+  "metadata": {
+   "acp": {
+    "title": "git init rec-deny",
+    "kind": "execute",
+    "status": "failed",
+    "content": [
+     {
+      "content": {
+       "text": "```\nUser refused permission to run tool\n```",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "User refused permission to run tool"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01JgpRa2aE7uSbHDfFJ3EDSA"
+ },
+ {
+  "content": "The `git init rec-deny` command didn't run. The permission prompt for it was declined, so no `rec-deny` directory or repository was created and nothing in the workspace changed.\n\nIf you want it created, approve the command when it comes up, or run it yourself.",
+  "id": "TYwjVRQ-2",
+  "role": "assistant"
+ }
+]

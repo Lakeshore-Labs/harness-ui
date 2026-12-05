@@ -1,0 +1,64 @@
+[
+ {
+  "id": "toolu_01RZ8HsUxmoff8B1gxTVoNc5-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"questions\":[{\"question\":\"Which pet do you prefer: cat or dog?\",\"header\":\"Pet\",\"multiSelect\":false,\"options\":[{\"label\":\"Cat\",\"description\":\"You prefer cats.\"},{\"label\":\"Dog\",\"description\":\"You prefer dogs.\"}]}]}",
+     "name": "AskUserQuestion"
+    },
+    "id": "toolu_01RZ8HsUxmoff8B1gxTVoNc5",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "content": {
+      "text": "Which pet do you prefer: cat or dog?",
+      "type": "text"
+     },
+     "type": "content"
+    }
+   ],
+   "kind": "other",
+   "status": "pending",
+   "title": "Which pet do you prefer: cat or dog?",
+   "toolCallId": "toolu_01RZ8HsUxmoff8B1gxTVoNc5"
+  },
+  "id": "tool-toolu_01RZ8HsUxmoff8B1gxTVoNc5",
+  "role": "activity"
+ },
+ {
+  "content": "The user did not answer the questions.",
+  "id": "mVmicGG-1",
+  "metadata": {
+   "acp": {
+    "title": "Which pet do you prefer: cat or dog?",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "The user did not answer the questions.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "The user did not answer the questions."
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01RZ8HsUxmoff8B1gxTVoNc5"
+ },
+ {
+  "content": "I asked whether you prefer a cat or a dog, but no answer came back, so I don't know which one you picked. This session seems to be running non-interactively, which means the question may never have been shown to you.\n\nYou can reply here with \"cat\" or \"dog\", or run this again in an interactive session to get the prompt.",
+  "id": "mVmicGG-2",
+  "role": "assistant"
+ }
+]

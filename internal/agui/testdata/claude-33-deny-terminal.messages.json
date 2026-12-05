@@ -1,0 +1,86 @@
+[
+ {
+  "id": "toolu_01VKoDg3PrMctoVtvar1KpbP-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"rm /tmp/harness-ui-deny-test.txt\",\"description\":\"Remove the test file\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_01VKoDg3PrMctoVtvar1KpbP",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "User refused permission to run tool",
+   "terminal_exit": {
+    "exit_code": null,
+    "signal": null,
+    "terminal_id": "toolu_01VKoDg3PrMctoVtvar1KpbP"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_01VKoDg3PrMctoVtvar1KpbP"
+   },
+   "title": "rm /tmp/harness-ui-deny-test.txt",
+   "toolCallId": "toolu_01VKoDg3PrMctoVtvar1KpbP"
+  },
+  "id": "terminal-toolu_01VKoDg3PrMctoVtvar1KpbP",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_01VKoDg3PrMctoVtvar1KpbP",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "locations": [
+    {
+     "path": "/tmp/harness-ui-deny-test.txt"
+    }
+   ],
+   "status": "pending",
+   "title": "rm /tmp/harness-ui-deny-test.txt",
+   "toolCallId": "toolu_01VKoDg3PrMctoVtvar1KpbP"
+  },
+  "id": "tool-toolu_01VKoDg3PrMctoVtvar1KpbP",
+  "role": "activity"
+ },
+ {
+  "content": "failed",
+  "error": "failed",
+  "id": "u4U9SvO-1",
+  "metadata": {
+   "acp": {
+    "title": "rm /tmp/harness-ui-deny-test.txt",
+    "kind": "execute",
+    "status": "failed",
+    "locations": [
+     {
+      "path": "/tmp/harness-ui-deny-test.txt"
+     }
+    ],
+    "content": [
+     {
+      "terminalId": "toolu_01VKoDg3PrMctoVtvar1KpbP",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01VKoDg3PrMctoVtvar1KpbP"
+ },
+ {
+  "content": "I didn't run `rm /tmp/harness-ui-deny-test.txt`, because you declined the permission prompt for it. The file is still there. I won't retry the command. If you do want it deleted, tell me and I'll run it.",
+  "id": "u4U9SvO-2",
+  "role": "assistant"
+ }
+]

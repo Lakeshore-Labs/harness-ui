@@ -1,0 +1,23 @@
+[
+ {
+  "id": "msg-1",
+  "role": "assistant",
+  "content": "I'll delete the file.",
+  "toolCalls": [
+   {
+    "id": "tc-001",
+    "type": "function",
+    "function": {
+     "name": "delete_file",
+     "arguments": "{\"path\":\"a.txt\"}"
+    }
+   }
+  ]
+ },
+ {
+  "id": "result-1",
+  "role": "tool",
+  "toolCallId": "tc-001",
+  "content": "deleted"
+ }
+]

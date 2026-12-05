@@ -1,0 +1,10 @@
+{"t": 1795300000010, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": 1, "clientCapabilities": {"elicitation": {"form": {}, "url": {}}}}}}
+{"t": 1795300000020, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": true, "promptCapabilities": {}, "sessionCapabilities": {}}}}}
+{"t": 1795300000030, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 1, "method": "session/new", "params": {"cwd": "/home/user/project/workspace", "mcpServers": []}}}
+{"t": 1795300000040, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess-url-1"}}}
+{"t": 1795300000050, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "sess-url-1", "prompt": [{"type": "text", "text": "List my GitHub repositories."}]}}}
+{"t": 1795300000060, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 0, "method": "elicitation/create", "params": {"mode": "url", "sessionId": "sess-url-1", "elicitationId": "github-oauth-001", "url": "https://agent.example.com/connect?elicitationId=github-oauth-001", "message": "Please authorize access to your repositories."}}}
+{"t": 1795300000070, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 0, "result": {"action": "accept"}}}
+{"t": 1795300000080, "dir": "a2c", "msg": {"jsonrpc": "2.0", "method": "elicitation/complete", "params": {"elicitationId": "github-oauth-001"}}}
+{"t": 1795300000090, "dir": "a2c", "msg": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess-url-1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Connected: you have 3 repositories."}}}}}
+{"t": 1795300000100, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}

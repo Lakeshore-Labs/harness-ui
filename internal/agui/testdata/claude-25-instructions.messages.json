@@ -1,0 +1,82 @@
+[
+ {
+  "id": "toolu_01MmARJaoturA9Lg1cRzX6Q2-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__web__render_spec\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01MmARJaoturA9Lg1cRzX6Q2",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"title\":\"laptop_comparison\",\"patches\":\"{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/root\\\",\\\"value\\\":\\\"main\\\"}\\n{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/elements/main\\\",\\\"value\\\":{\\\"type\\\":\\\"Col\\\",\\\"props\\\":{\\\"gap\\\":4},\\\"children\\\":[\\\"title\\\",\\\"takeaway\\\",\\\"table\\\",\\\"note\\\"]}}\\n{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/elements/title\\\",\\\"value\\\":{\\\"type\\\":\\\"Header\\\",\\\"props\\\":{\\\"text\\\":\\\"Laptop comparison\\\",\\\"size\\\":\\\"xl\\\"}}}\\n{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/elements/takeaway\\\",\\\"value\\\":{\\\"type\\\":\\\"Text\\\",\\\"props\\\":{\\\"value\\\":\\\"The MacBook Air 13 is the lightest with the longest battery; the Dell XPS 13 is the cheapest of the three.\\\"}}}\\n{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/elements/table\\\",\\\"value\\\":{\\\"type\\\":\\\"Table\\\",\\\"props\\\":{\\\"sortable\\\":true,\\\"columns\\\":[{\\\"label\\\":\\\"Name\\\"},{\\\"label\\\":\\\"Price (USD)\\\",\\\"align\\\":\\\"end\\\",\\\"format\\\":{\\\"kind\\\":\\\"currency\\\",\\\"currency\\\":\\\"USD\\\",\\\"decimals\\\":0}},{\\\"label\\\":\\\"Battery (hrs)\\\",\\\"align\\\":\\\"end\\\"},{\\\"label\\\":\\\"Weight (lb)\\\",\\\"align\\\":\\\"end\\\"}],\\\"rows\\\":[[\\\"MacBook Air 13\\\",\\\"1099\\\",18,2.7],[\\\"Dell XPS 13\\\",\\\"999\\\",14,2.6],[\\\"Lenovo ThinkPad X1 Carbon\\\",\\\"1649\\\",15,2.5]]}}}\\n{\\\"op\\\":\\\"add\\\",\\\"path\\\":\\\"/elements/note\\\",\\\"value\\\":{\\\"type\\\":\\\"Caption\\\",\\\"props\\\":{\\\"value\\\":\\\"Illustrative figures for comparison. Actual prices and battery life vary by configuration, so check current specs before buying.\\\"}}}\"}",
+     "name": "render_spec"
+    },
+    "id": "toolu_01XwMLRgDjzB4RBUgUcLWRVX",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01MmARJaoturA9Lg1cRzX6Q2"
+  },
+  "id": "tool-toolu_01MmARJaoturA9Lg1cRzX6Q2",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__web__render_spec",
+  "id": "6COomqj-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__web__render_spec",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__render_spec"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01MmARJaoturA9Lg1cRzX6Q2"
+ },
+ {
+  "id": "toolu_01FczDSRNP1NqYVDrWTqrNaK-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"title\":\"laptop_comparison\",\"patches\":\"{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"/elements/takeaway/props/value\\\",\\\"value\\\":\\\"The MacBook Air 13 has the longest battery, the Dell XPS 13 is the cheapest, and the ThinkPad X1 Carbon is the lightest.\\\"}\\n{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"/elements/table/props/rows\\\",\\\"value\\\":[[\\\"MacBook Air 13\\\",1099,18,2.7],[\\\"Dell XPS 13\\\",999,14,2.6],[\\\"Lenovo ThinkPad X1 Carbon\\\",1649,15,2.5]]}\"}",
+     "name": "render_spec"
+    },
+    "id": "toolu_01FczDSRNP1NqYVDrWTqrNaK",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "content": "The comparison table is above. You can sort it by clicking any column header.\n\n- **Longest battery:** MacBook Air 13, at 18 hours.\n- **Cheapest:** Dell XPS 13, at $999.\n- **Lightest:** Lenovo ThinkPad X1 Carbon, at 2.5 lb.\n\nThese figures are illustrative. I didn't look up live specs, so check current prices and configurations before buying. If you give me the three laptops you're actually considering, I can rebuild the table with their details.",
+  "id": "xLs0ozl-1",
+  "role": "assistant"
+ }
+]

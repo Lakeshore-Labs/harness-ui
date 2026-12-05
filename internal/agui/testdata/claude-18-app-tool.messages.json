@@ -1,0 +1,68 @@
+[
+ {
+  "id": "toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__web__browser_time\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "browser_time"
+    },
+    "id": "toolu_016M1x2Z823g3DvRteUcEwHX",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ"
+  },
+  "id": "tool-toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__web__browser_time",
+  "id": "VUS493Y-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__web__browser_time",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__browser_time"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01QFZ8ZJT3yyPYiF4d9bD3DZ"
+ },
+ {
+  "content": "It's 9:41 AM PST on Saturday, November 21, 2026 (America/Los_Angeles).",
+  "id": "w0ZpKtT-1",
+  "role": "assistant"
+ }
+]

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@harness-ui/ui/components",
+    "utils": "@harness-ui/ui/lib/utils",
+    "hooks": "@harness-ui/ui/hooks",
+    "lib": "@harness-ui/ui/lib",
+    "ui": "@harness-ui/ui/components"
+  },
+  "rtl": false,
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "registries": {
+    "@assistant-ui": "https://r.assistant-ui.com/styles/{style}/{name}.json",
+    "@shadcnio": {
+      "url": "https://www.shadcn.io/r/{name}.json",
+      "headers": {
+        "Authorization": "Bearer ${SHADCNIO_TOKEN}"
+      }
+    }
+  }
+}

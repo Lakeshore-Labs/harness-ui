@@ -1,0 +1,136 @@
+[
+ {
+  "id": "toolu_01BKU2RJWTwt5C8tYPybcXJG-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__basic__get-time\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01BKU2RJWTwt5C8tYPybcXJG",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "get-time"
+    },
+    "id": "toolu_018xq2ZXdqKBMapvtBhSWLMV",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01BKU2RJWTwt5C8tYPybcXJG"
+  },
+  "id": "tool-toolu_01BKU2RJWTwt5C8tYPybcXJG",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__basic__get-time",
+  "id": "run-1-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__basic__get-time",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__basic__get-time"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01BKU2RJWTwt5C8tYPybcXJG"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "basic: get-time",
+   "toolCallId": "toolu_018xq2ZXdqKBMapvtBhSWLMV"
+  },
+  "id": "tool-toolu_018xq2ZXdqKBMapvtBhSWLMV",
+  "role": "activity"
+ },
+ {
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://get-time/mcp-app.html"
+   }
+  },
+  "content": "{\"time\":\"2026-11-23T15:17:21.608Z\"}",
+  "id": "run-1-2",
+  "metadata": {
+   "acp": {
+    "title": "basic: get-time",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "{\"time\":\"2026-11-23T15:17:21.608Z\"}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "{\"time\":\"2026-11-23T15:17:21.608Z\"}"
+   }
+  },
+  "role": "tool",
+  "structuredContent": {
+   "time": "2026-11-23T15:17:21.608Z"
+  },
+  "toolCallId": "toolu_018xq2ZXdqKBMapvtBhSWLMV"
+ },
+ {
+  "activityType": "mcp-apps",
+  "content": {
+   "resourceUri": "ui://get-time/mcp-app.html",
+   "result": {
+    "content": [
+     {
+      "text": "2026-11-23T15:17:21.608Z",
+      "type": "text"
+     }
+    ],
+    "structuredContent": {
+     "time": "2026-11-23T15:17:21.608Z"
+    }
+   },
+   "serverId": "basic",
+   "toolCallId": "toolu_018xq2ZXdqKBMapvtBhSWLMV"
+  },
+  "id": "mcp-app-toolu_018xq2ZXdqKBMapvtBhSWLMV",
+  "role": "activity"
+ },
+ {
+  "content": "Make the story only three sentences long.",
+  "id": "run-1-3",
+  "role": "user"
+ },
+ {
+  "content": "Server time: 2026-11-23T15:17:21.608Z\n\nAt the edge of town stood a clock tower whose hands had stopped at 3:15 for as long as anyone could remember. One stormy night, a lost child sheltered beneath it and, hearing a faint ticking inside, tugged the rusted bell rope. The bell rang out across the valley, the hands began to move again, and the whole town came running to find her.",
+  "id": "run-1-4",
+  "role": "assistant"
+ }
+]

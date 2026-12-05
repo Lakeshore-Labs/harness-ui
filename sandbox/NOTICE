@@ -1,0 +1,7 @@
+sandbox.html is the MCP Apps sandbox proxy page of the ext-apps SDK's basic-host
+(https://github.com/modelcontextprotocol/ext-apps, examples/basic-host/sandbox.html and src/sandbox.ts),
+with buildAllowAttribute from src/app-bridge.ts, at 2.0.4 (7af9a75). sandbox.go translates the sandbox
+server of examples/basic-host/serve.ts. ext-apps is licensed under the Apache License, Version 2.0
+(some contributions remain under the MIT License; see its LICENSE).
+Changes: sandbox.ts is inline as plain JavaScript, its types removed; the relay to the host posts
+with includeUserActivation (marked "Edited").

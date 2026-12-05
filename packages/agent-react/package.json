@@ -1,0 +1,44 @@
+{
+  "name": "@harness-ui/react",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "lint": "eslint"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@types/react": "^19",
+    "react": "^19"
+  },
+  "dependencies": {
+    "@ag-ui/client": "^1.0.5",
+    "@ag-ui/core": "^1.0.5",
+    "@agentclientprotocol/sdk": "^2.8.0",
+    "@assistant-ui/react": "^0.15.37",
+    "@assistant-ui/react-ag-ui": "^0.1.11",
+    "assistant-stream": "^0.3.58",
+    "fast-json-patch": "^3.1.1",
+    "rxjs": "7.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@types/react": "^19",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17",
+    "jsdom": "^31.0.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.73.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}

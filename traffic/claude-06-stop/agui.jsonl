@@ -1,0 +1,5 @@
+{"t": 1795163498797, "id": 0, "dir": "req", "method": "POST", "path": "/threads", "body": "{}", "expect": {"id": "f89cf184-6bf6-4b44-8482-57afeeeeeaa2"}}
+{"t": 1795163498798, "id": 4, "dir": "req", "method": "POST", "path": "/agent", "body": "{\"threadId\": \"f89cf184-6bf6-4b44-8482-57afeeeeeaa2\", \"runId\": \"8ObujSA\", \"protocolVersion\": \"1.0\", \"state\": {\"mode\": \"acceptEdits\"}, \"messages\": [{\"id\": \"tGafK7Z\", \"role\": \"user\", \"content\": \"Write a 4000-word essay about the history of the printing press, with many sections. No tools.\"}], \"tools\": [], \"context\": [], \"forwardedProps\": {}}"}
+{"t": 1795163518764, "id": 4, "dir": "close", "by": "client", "after": 6}
+{"t": 1795163518765, "id": 90, "dir": "req", "method": "POST", "path": "/threads/f89cf184-6bf6-4b44-8482-57afeeeeeaa2/cancel?run=8ObujSA", "expectStatus": 204}
+{"t": 1795163518766, "id": 91, "dir": "req", "method": "GET", "path": "/threads/f89cf184-6bf6-4b44-8482-57afeeeeeaa2/stream"}

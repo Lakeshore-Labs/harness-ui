@@ -1,0 +1,13 @@
+/* One theme for all three: harness-ui's default colors as shadcn variables, which the desktop and databox's
+   components read too; then each library's own stylesheet, and the sources Tailwind scans for their classes. */
+@import "tailwindcss";
+@import "@harness-ui/ui/tokens.css";
+@import "@harness-ui/ui/components.css";
+@import "@harness-ui/ui/generative-ui.css"; /* a document artifact's styles */
+@import "@lakeshore-labs/databox-react/styles.css";
+@import "@lakeshore-labs/desktop-react/desktop.css";
+@import "@lakeshore-labs/computer-react/terminal.css";
+@source "./node_modules/@lakeshore-labs/desktop-react/src";
+@source "./node_modules/@lakeshore-labs/databox-desktop/src";
+
+html, body, #root { height: 100%; margin: 0; }

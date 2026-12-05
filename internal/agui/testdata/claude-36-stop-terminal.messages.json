@@ -1,0 +1,71 @@
+[
+ {
+  "id": "toolu_01NuKfphUddJN3BatPKJ2md2-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"for i in $(seq 1 60); do echo line $i; sleep 1; done\",\"timeout\":90000}",
+     "name": "Bash"
+    },
+    "id": "toolu_01NuKfphUddJN3BatPKJ2md2",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "line 1\nline 2\nline 3\nline 4\nThe user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.",
+   "terminal_exit": {
+    "exit_code": null,
+    "signal": null,
+    "terminal_id": "toolu_01NuKfphUddJN3BatPKJ2md2"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_01NuKfphUddJN3BatPKJ2md2"
+   },
+   "title": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+   "toolCallId": "toolu_01NuKfphUddJN3BatPKJ2md2"
+  },
+  "id": "terminal-toolu_01NuKfphUddJN3BatPKJ2md2",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_01NuKfphUddJN3BatPKJ2md2",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+   "toolCallId": "toolu_01NuKfphUddJN3BatPKJ2md2"
+  },
+  "id": "tool-toolu_01NuKfphUddJN3BatPKJ2md2",
+  "role": "activity"
+ },
+ {
+  "content": "failed",
+  "error": "failed",
+  "id": "EshI6Uq-1",
+  "metadata": {
+   "acp": {
+    "title": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+    "kind": "execute",
+    "status": "failed",
+    "content": [
+     {
+      "terminalId": "toolu_01NuKfphUddJN3BatPKJ2md2",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01NuKfphUddJN3BatPKJ2md2"
+ }
+]

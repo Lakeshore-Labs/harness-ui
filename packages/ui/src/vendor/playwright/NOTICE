@@ -1,0 +1,13 @@
+Playwright's page snapshot code (https://github.com/microsoft/playwright, packages/injected/src and
+packages/isomorphic) and US keyboard layout (packages/playwright-core/src/server/usKeyboardLayout.ts,
+unchanged), Copyright (c) Microsoft Corporation, licensed under the Apache License,
+Version 2.0, at the release in VERSION. The files keep their license headers.
+
+Changes, all made by scripts/vendor-playwright.sh, each marked "Edited:":
+- imports of '@isomorphic/...' point at ../isomorphic/...;
+- injected/domUtils.ts: Playwright's GlobalOptions (setGlobalOptions) also take `excluded` and
+  `secret` element predicates, read through isExcludedElement and isSecretElement;
+- injected/ariaSnapshot.ts: the tree walk skips an excluded element and its subtree;
+  ariaNodeElement is exported;
+- injected/roleUtils.ts: accessible names ignore an excluded element (getTextAlternativeInternal),
+  and an embedded secret field gives no value to another element's name.

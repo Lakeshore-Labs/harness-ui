@@ -1,0 +1,99 @@
+[
+ {
+  "id": "toolu_01MBU9cdHbe4bE8xV3T5Gmhg-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__web__browser_snapshot,mcp__web__browser_click\",\"max_results\":2}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01MBU9cdHbe4bE8xV3T5Gmhg",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01MBU9cdHbe4bE8xV3T5Gmhg"
+  },
+  "id": "tool-toolu_01MBU9cdHbe4bE8xV3T5Gmhg",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__web__browser_snapshot\nTool: mcp__web__browser_click",
+  "id": "YgcjBjN-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__web__browser_snapshot",
+       "type": "text"
+      },
+      "type": "content"
+     },
+     {
+      "content": {
+       "text": "Tool: mcp__web__browser_click",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__browser_snapshot"
+     },
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__browser_click"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01MBU9cdHbe4bE8xV3T5Gmhg"
+ },
+ {
+  "id": "toolu_01VUYyrxh3bLgGBoARP28TAo-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "browser_snapshot"
+    },
+    "id": "toolu_01VUYyrxh3bLgGBoARP28TAo",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "id": "toolu_01FGcj6wwMu5SNpb2YsgJAMV-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "browser_snapshot"
+    },
+    "id": "toolu_01FGcj6wwMu5SNpb2YsgJAMV",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "content": "I couldn't click \"Save contact\" because it isn't in the snapshot. I took two snapshots of http://localhost:5300/, and both came back empty. The page may still be loading or may not render into the accessibility tree. With no element ref to target, I didn't click anything.\n\nIf you reload the page or open the right view, I can try again.",
+  "id": "Gr37QF5-1",
+  "role": "assistant"
+ }
+]

@@ -1,0 +1,2 @@
+{"t":1,"id":1,"dir":"req","method":"POST","path":"/threads/thread-1/runs","body":"{\"threadId\": \"thread-1\", \"runId\": \"run-1\", \"messages\": [{\"id\": \"u1\", \"role\": \"user\", \"content\": \"Make a plan\"}], \"tools\": [], \"context\": [], \"state\": {}}"}
+{"t":2,"id":2,"dir":"req","method":"POST","path":"/threads/thread-1/runs","body":"{\"threadId\": \"thread-1\", \"runId\": \"run-2\", \"messages\": [{\"id\": \"u2\", \"role\": \"user\", \"content\": \"Go on\"}], \"tools\": [], \"context\": [], \"state\": {}}"}

@@ -1,0 +1,13 @@
+{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
+{"type":"STATE_SNAPSHOT","snapshot":{}}
+{"type":"TEXT_MESSAGE_START","messageId":"msg-1","role":"assistant"}
+{"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"I'll delete the file."}
+{"type":"TEXT_MESSAGE_END","messageId":"msg-1"}
+{"type":"TOOL_CALL_START","toolCallId":"tc-001","toolCallName":"delete_file","parentMessageId":"msg-1"}
+{"type":"TOOL_CALL_ARGS","toolCallId":"tc-001","delta":"{\"path\":\"a.txt\"}"}
+{"type":"TOOL_CALL_END","toolCallId":"tc-001"}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1","outcome":{"type":"interrupt","interrupts":[{"id":"int-abc123","reason":"tool_call","toolCallId":"tc-001","message":"Delete a.txt?"}]}}
+{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-2"}
+{"type":"STATE_SNAPSHOT","snapshot":{}}
+{"type":"TOOL_CALL_RESULT","messageId":"result-1","toolCallId":"tc-001","content":"deleted"}
+{"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-2","outcome":{"type":"success"}}

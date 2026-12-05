@@ -1,0 +1,93 @@
+[
+ {
+  "id": "toolu_01XkJXJQamWFSNSwznY4XpRx-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"file_path\":\"/home/user/project/workspace/README.md\"}",
+     "name": "Read"
+    },
+    "id": "toolu_01XkJXJQamWFSNSwznY4XpRx",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "read",
+   "locations": [
+    {
+     "line": 1,
+     "path": "/home/user/project/workspace/README.md"
+    }
+   ],
+   "status": "pending",
+   "title": "Read README.md",
+   "toolCallId": "toolu_01XkJXJQamWFSNSwznY4XpRx"
+  },
+  "id": "tool-toolu_01XkJXJQamWFSNSwznY4XpRx",
+  "role": "activity"
+ },
+ {
+  "content": "```\n1\t# demo workspace\n```",
+  "id": "QF66N2T-1",
+  "metadata": {
+   "acp": {
+    "title": "Read README.md",
+    "kind": "read",
+    "status": "completed",
+    "locations": [
+     {
+      "line": 1,
+      "path": "/home/user/project/workspace/README.md"
+     }
+    ],
+    "content": [
+     {
+      "content": {
+       "text": "```\n1\t# demo workspace\n```",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "1\t# demo workspace\n2\t"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01XkJXJQamWFSNSwznY4XpRx"
+ },
+ {
+  "content": "The README only contains the heading \"demo workspace\", so it just says this is a demo workspace.",
+  "id": "QF66N2T-2",
+  "role": "assistant"
+ },
+ {
+  "activityType": "acp:content",
+  "content": {
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "mimeType": "image/png",
+   "type": "image"
+  },
+  "id": "QF66N2T-3",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:content",
+  "content": {
+   "mimeType": "text/markdown",
+   "name": "README.md",
+   "type": "resource_link",
+   "uri": "file:///workspace/README.md"
+  },
+  "id": "QF66N2T-4",
+  "role": "activity"
+ },
+ {
+  "content": "That is the README.",
+  "id": "QF66N2T-5",
+  "role": "assistant"
+ }
+]

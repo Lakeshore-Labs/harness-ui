@@ -1,0 +1,59 @@
+[
+ {
+  "content": "I’ll read the README and summarize it in one sentence.",
+  "id": "1GTELJL-1",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "",
+     "name": "exec_command"
+    },
+    "id": "exec-41766354-aa56-4e6b-ae80-81c77763c49f",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "read",
+   "locations": [
+    {
+     "path": "/home/user/project/workspace/README.md"
+    }
+   ],
+   "status": "in_progress",
+   "title": "Read file '/home/user/project/workspace/README.md'",
+   "toolCallId": "exec-41766354-aa56-4e6b-ae80-81c77763c49f"
+  },
+  "id": "tool-exec-41766354-aa56-4e6b-ae80-81c77763c49f",
+  "role": "activity"
+ },
+ {
+  "content": "{\"exit_code\":0}",
+  "id": "1GTELJL-2",
+  "metadata": {
+   "acp": {
+    "title": "Read file '/home/user/project/workspace/README.md'",
+    "kind": "read",
+    "status": "completed",
+    "locations": [
+     {
+      "path": "/home/user/project/workspace/README.md"
+     }
+    ],
+    "rawOutput": {
+     "exit_code": 0
+    }
+   }
+  },
+  "role": "tool",
+  "toolCallId": "exec-41766354-aa56-4e6b-ae80-81c77763c49f"
+ },
+ {
+  "content": "The README says “demo workspace.”",
+  "id": "1GTELJL-3",
+  "role": "assistant"
+ }
+]

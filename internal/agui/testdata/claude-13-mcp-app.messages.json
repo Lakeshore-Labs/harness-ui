@@ -1,0 +1,102 @@
+[
+ {
+  "id": "toolu_01BKGhdBWb6FquDpueeF8RAN-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__timeapp__get-time\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01BKGhdBWb6FquDpueeF8RAN",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "mcp__timeapp__get-time"
+    },
+    "id": "toolu_01XYSPbo2qpA11EiD38PDtQc",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01BKGhdBWb6FquDpueeF8RAN"
+  },
+  "id": "tool-toolu_01BKGhdBWb6FquDpueeF8RAN",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__timeapp__get-time",
+  "id": "90VyTJ8-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__timeapp__get-time",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__timeapp__get-time"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01BKGhdBWb6FquDpueeF8RAN"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "mcp__timeapp__get-time",
+   "toolCallId": "toolu_01XYSPbo2qpA11EiD38PDtQc"
+  },
+  "id": "tool-toolu_01XYSPbo2qpA11EiD38PDtQc",
+  "role": "activity"
+ },
+ {
+  "content": "{\"time\":\"2026-11-20T10:19:30.696Z\"}",
+  "id": "90VyTJ8-2",
+  "metadata": {
+   "acp": {
+    "title": "mcp__timeapp__get-time",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "{\"time\":\"2026-11-20T10:19:30.696Z\"}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "{\"time\":\"2026-11-20T10:19:30.696Z\"}"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01XYSPbo2qpA11EiD38PDtQc"
+ },
+ {
+  "content": "The `get-time` tool returned `2026-11-20T10:19:30.696Z`. That's 10:19:30 UTC on November 20, 2026.",
+  "id": "90VyTJ8-3",
+  "role": "assistant"
+ }
+]

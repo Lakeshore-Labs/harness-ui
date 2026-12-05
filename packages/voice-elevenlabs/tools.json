@@ -1,0 +1,14 @@
+{
+    "tools": [
+        {
+            "type": "client",
+            "config": "tool_configs/message.json",
+            "id": "tool_1001m84c26dsfh79x9b3vaa8c174"
+        },
+        {
+            "type": "client",
+            "config": "tool_configs/stop.json",
+            "id": "tool_7101m8k0ta73ew4ayx93aewzkq7k"
+        }
+    ]
+}

@@ -1,0 +1,71 @@
+[
+ {
+  "id": "toolu_01YWDrwgs8oTojhScUeHHCdG-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"questions\":[{\"question\":\"Which language do you prefer?\",\"header\":\"Language\",\"multiSelect\":false,\"options\":[{\"label\":\"Go\",\"description\":\"Go (Golang)\"},{\"label\":\"Rust\",\"description\":\"Rust\"}]},{\"question\":\"Which editors do you use?\",\"header\":\"Editors\",\"multiSelect\":true,\"options\":[{\"label\":\"VS Code\",\"description\":\"Visual Studio Code\"},{\"label\":\"Zed\",\"description\":\"Zed editor\"},{\"label\":\"Vim\",\"description\":\"Vim / Neovim\"}]}]}",
+     "name": "AskUserQuestion"
+    },
+    "id": "toolu_01YWDrwgs8oTojhScUeHHCdG",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "content": {
+      "text": "Which language do you prefer?",
+      "type": "text"
+     },
+     "type": "content"
+    },
+    {
+     "content": {
+      "text": "Which editors do you use?",
+      "type": "text"
+     },
+     "type": "content"
+    }
+   ],
+   "kind": "other",
+   "status": "pending",
+   "title": "Asking for your input",
+   "toolCallId": "toolu_01YWDrwgs8oTojhScUeHHCdG"
+  },
+  "id": "tool-toolu_01YWDrwgs8oTojhScUeHHCdG",
+  "role": "activity"
+ },
+ {
+  "content": "Your questions have been answered: \"Which language do you prefer?\"=\"Go\", \"Which editors do you use?\"=\"VS Code, Zed\". You can now continue with these answers in mind.",
+  "id": "sZP3PzB-1",
+  "metadata": {
+   "acp": {
+    "title": "Asking for your input",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Your questions have been answered: \"Which language do you prefer?\"=\"Go\", \"Which editors do you use?\"=\"VS Code, Zed\". You can now continue with these answers in mind.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "Your questions have been answered: \"Which language do you prefer?\"=\"Go\", \"Which editors do you use?\"=\"VS Code, Zed\". You can now continue with these answers in mind."
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01YWDrwgs8oTojhScUeHHCdG"
+ },
+ {
+  "content": "Your answers:\n- **Preferred language:** Go\n- **Editors:** VS Code and Zed. You didn't pick Vim.",
+  "id": "sZP3PzB-2",
+  "role": "assistant"
+ }
+]

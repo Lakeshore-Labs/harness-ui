@@ -1,0 +1,7 @@
+[
+ {
+  "content": "**Image:** A screenshot of a chat app where the user asks to run `date \u003e rec-approve.txt`, and the assistant answers after one tool call that the file now contains `Fri Nov 20 00:27:59 PST 2026`.\n\n**Text file:** `README.md` holds only the heading `# demo workspace`.",
+  "id": "uNDTFR2-1",
+  "role": "assistant"
+ }
+]

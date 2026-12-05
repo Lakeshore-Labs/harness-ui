@@ -1,0 +1,318 @@
+[
+ {
+  "id": "toolu_015Nwowkw4q8WPeFnyKEDqkf-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:SendMessage\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_015Nwowkw4q8WPeFnyKEDqkf",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_015Nwowkw4q8WPeFnyKEDqkf"
+  },
+  "id": "tool-toolu_015Nwowkw4q8WPeFnyKEDqkf",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: SendMessage",
+  "id": "52cj81y-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: SendMessage",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "SendMessage"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_015Nwowkw4q8WPeFnyKEDqkf"
+ },
+ {
+  "activityType": "acp:subagent",
+  "content": {
+   "capabilities": {
+    "cancel": {}
+   },
+   "description": "general-purpose",
+   "sessionId": "a35c03b1bccd9c923",
+   "state": {
+    "state": "running"
+   },
+   "title": "Run echo one"
+  },
+  "id": "subagent-a35c03b1bccd9c923",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Run `echo one` with your Bash tool and report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+   "recipientMessageId": "toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+   "recipientSessionId": "a35c03b1bccd9c923",
+   "senderSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773"
+  },
+  "id": "message-f473db15-7ea1-4d11-8738-a8579ce4f773-toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Run `echo one` with your Bash tool and report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+   "recipientSessionId": "a35c03b1bccd9c923",
+   "senderMessageId": "toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+   "senderSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773"
+  },
+  "id": "message-a35c03b1bccd9c923-toolu_01T6FzuVxXJ96GooT3zg2pQ6",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "id": "toolu_01WMg5uMszG8K2YzzHJNLX9Q-message",
+  "role": "assistant",
+  "subagentRunId": "a35c03b1bccd9c923",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"echo one\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_01WMg5uMszG8K2YzzHJNLX9Q",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"command\":\"echo two\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_019LBPi6MgpKNBcdhXHgZ3gK",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "one",
+   "terminal_exit": {
+    "exit_code": 0,
+    "signal": null,
+    "terminal_id": "toolu_01WMg5uMszG8K2YzzHJNLX9Q"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_01WMg5uMszG8K2YzzHJNLX9Q"
+   },
+   "title": "echo one",
+   "toolCallId": "toolu_01WMg5uMszG8K2YzzHJNLX9Q"
+  },
+  "id": "terminal-toolu_01WMg5uMszG8K2YzzHJNLX9Q",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_01WMg5uMszG8K2YzzHJNLX9Q",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "echo one",
+   "toolCallId": "toolu_01WMg5uMszG8K2YzzHJNLX9Q"
+  },
+  "id": "tool-toolu_01WMg5uMszG8K2YzzHJNLX9Q",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "content": "completed",
+  "id": "52cj81y-2",
+  "metadata": {
+   "acp": {
+    "title": "echo one",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "toolu_01WMg5uMszG8K2YzzHJNLX9Q",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "subagentRunId": "a35c03b1bccd9c923",
+  "toolCallId": "toolu_01WMg5uMszG8K2YzzHJNLX9Q"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "The command `echo one` printed exactly: one",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01R71KWZ9znS1tS3gmoTU4BD",
+   "recipientMessageId": "toolu_01R71KWZ9znS1tS3gmoTU4BD",
+   "recipientSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773",
+   "senderSessionId": "a35c03b1bccd9c923"
+  },
+  "id": "message-a35c03b1bccd9c923-toolu_01R71KWZ9znS1tS3gmoTU4BD",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "The command `echo one` printed exactly: one",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01R71KWZ9znS1tS3gmoTU4BD",
+   "recipientSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773",
+   "senderMessageId": "toolu_01R71KWZ9znS1tS3gmoTU4BD",
+   "senderSessionId": "a35c03b1bccd9c923"
+  },
+  "id": "message-f473db15-7ea1-4d11-8738-a8579ce4f773-toolu_01R71KWZ9znS1tS3gmoTU4BD",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Second task: run `echo two` with your Bash tool and report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01AzQEu7RzBCMUh78ViYRmuK",
+   "recipientMessageId": "toolu_01AzQEu7RzBCMUh78ViYRmuK",
+   "recipientSessionId": "a35c03b1bccd9c923",
+   "senderSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773"
+  },
+  "id": "message-f473db15-7ea1-4d11-8738-a8579ce4f773-toolu_01AzQEu7RzBCMUh78ViYRmuK",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Second task: run `echo two` with your Bash tool and report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01AzQEu7RzBCMUh78ViYRmuK",
+   "recipientSessionId": "a35c03b1bccd9c923",
+   "senderMessageId": "toolu_01AzQEu7RzBCMUh78ViYRmuK",
+   "senderSessionId": "f473db15-7ea1-4d11-8738-a8579ce4f773"
+  },
+  "id": "message-a35c03b1bccd9c923-toolu_01AzQEu7RzBCMUh78ViYRmuK",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "two",
+   "terminal_exit": {
+    "exit_code": 0,
+    "signal": null,
+    "terminal_id": "toolu_019LBPi6MgpKNBcdhXHgZ3gK"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_019LBPi6MgpKNBcdhXHgZ3gK"
+   },
+   "title": "echo two",
+   "toolCallId": "toolu_019LBPi6MgpKNBcdhXHgZ3gK"
+  },
+  "id": "terminal-toolu_019LBPi6MgpKNBcdhXHgZ3gK",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_019LBPi6MgpKNBcdhXHgZ3gK",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "echo two",
+   "toolCallId": "toolu_019LBPi6MgpKNBcdhXHgZ3gK"
+  },
+  "id": "tool-toolu_019LBPi6MgpKNBcdhXHgZ3gK",
+  "role": "activity",
+  "subagentRunId": "a35c03b1bccd9c923"
+ },
+ {
+  "content": "completed",
+  "id": "52cj81y-3",
+  "metadata": {
+   "acp": {
+    "title": "echo two",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "toolu_019LBPi6MgpKNBcdhXHgZ3gK",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "subagentRunId": "a35c03b1bccd9c923",
+  "toolCallId": "toolu_019LBPi6MgpKNBcdhXHgZ3gK"
+ },
+ {
+  "content": "I've sent the second task, `echo two`, to the same subagent. Its first result was `one`. I'm waiting for its reply before I give you both results.",
+  "id": "52cj81y-4",
+  "role": "assistant"
+ }
+]

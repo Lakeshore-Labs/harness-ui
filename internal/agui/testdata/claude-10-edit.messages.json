@@ -1,0 +1,131 @@
+[
+ {
+  "id": "toolu_01SS999VnURqfZYAEgzmD9ej-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"file_path\":\"/home/user/project/workspace/hello.py\",\"content\":\"print(\\\"hello\\\")\\n\"}",
+     "name": "Write"
+    },
+    "id": "toolu_01SS999VnURqfZYAEgzmD9ej",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"replace_all\":false,\"file_path\":\"/home/user/project/workspace/hello.py\",\"old_string\":\"print(\\\"hello\\\")\",\"new_string\":\"print(\\\"hello world\\\")\"}",
+     "name": "Edit"
+    },
+    "id": "toolu_018USY7xXdMdmUs8MjDmR321",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "newText": "print(\"hello\")\n",
+     "path": "/home/user/project/workspace/hello.py",
+     "type": "diff"
+    }
+   ],
+   "kind": "edit",
+   "locations": [
+    {
+     "path": "/home/user/project/workspace/hello.py"
+    }
+   ],
+   "status": "pending",
+   "title": "Write hello.py",
+   "toolCallId": "toolu_01SS999VnURqfZYAEgzmD9ej"
+  },
+  "id": "tool-toolu_01SS999VnURqfZYAEgzmD9ej",
+  "role": "activity"
+ },
+ {
+  "content": "File created successfully at: /home/user/project/workspace/hello.py (file state is current in your context — no need to Read it back)",
+  "id": "WZ6nppZ-1",
+  "metadata": {
+   "acp": {
+    "title": "Write hello.py",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "path": "/home/user/project/workspace/hello.py"
+     }
+    ],
+    "content": [
+     {
+      "newText": "print(\"hello\")\n",
+      "path": "/home/user/project/workspace/hello.py",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": "File created successfully at: /home/user/project/workspace/hello.py (file state is current in your context — no need to Read it back)"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01SS999VnURqfZYAEgzmD9ej"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "newText": "print(\"hello world\")",
+     "oldText": "print(\"hello\")",
+     "path": "/home/user/project/workspace/hello.py",
+     "type": "diff"
+    }
+   ],
+   "kind": "edit",
+   "locations": [
+    {
+     "line": 1,
+     "path": "/home/user/project/workspace/hello.py"
+    }
+   ],
+   "status": "pending",
+   "title": "Edit hello.py",
+   "toolCallId": "toolu_018USY7xXdMdmUs8MjDmR321"
+  },
+  "id": "tool-toolu_018USY7xXdMdmUs8MjDmR321",
+  "role": "activity"
+ },
+ {
+  "content": "The file /home/user/project/workspace/hello.py has been updated successfully. (file state is current in your context — no need to Read it back)",
+  "id": "WZ6nppZ-2",
+  "metadata": {
+   "acp": {
+    "title": "Edit hello.py",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "line": 1,
+      "path": "/home/user/project/workspace/hello.py"
+     }
+    ],
+    "content": [
+     {
+      "newText": "print(\"hello world\")",
+      "oldText": "print(\"hello\")",
+      "path": "/home/user/project/workspace/hello.py",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": "The file /home/user/project/workspace/hello.py has been updated successfully. (file state is current in your context — no need to Read it back)"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_018USY7xXdMdmUs8MjDmR321"
+ },
+ {
+  "content": "I created `hello.py` with the Write tool to print `\"hello\"`, then changed it with the Edit tool so it now contains:\n\n```python\nprint(\"hello world\")\n```\n\nI didn't run it, since you asked me not to use the shell.",
+  "id": "WZ6nppZ-3",
+  "role": "assistant"
+ }
+]

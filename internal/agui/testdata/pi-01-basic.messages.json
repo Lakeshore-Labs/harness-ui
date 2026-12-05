@@ -1,0 +1,74 @@
+[
+ {
+  "content": "**pi v1.5.2** via openma-pi-acp v0.1.8\n\n**Model**\n- google/gemini-3.8-flash · thinking medium\n",
+  "id": "tGfgd6o-1",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"limit\":100,\"path\":\"README.md\",\"offset\":1}",
+     "name": "read"
+    },
+    "id": "call_4196538477163906292",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "read",
+   "locations": [
+    {
+     "path": "/home/user/project/workspace/README.md"
+    }
+   ],
+   "status": "pending",
+   "title": "Read README.md",
+   "toolCallId": "call_4196538477163906292"
+  },
+  "id": "tool-call_4196538477163906292",
+  "role": "activity"
+ },
+ {
+  "content": "# demo workspace\n",
+  "id": "tGfgd6o-2",
+  "metadata": {
+   "acp": {
+    "title": "Read README.md",
+    "kind": "read",
+    "status": "completed",
+    "locations": [
+     {
+      "path": "/home/user/project/workspace/README.md"
+     }
+    ],
+    "content": [
+     {
+      "content": {
+       "text": "# demo workspace\n",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": {
+     "content": [
+      {
+       "type": "text",
+       "text": "# demo workspace\n"
+      }
+     ],
+     "structuredContent": "# demo workspace\n"
+    }
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_4196538477163906292"
+ },
+ {
+  "content": "`README.md` simply contains the header `# demo workspace`.",
+  "id": "tGfgd6o-3",
+  "role": "assistant"
+ }
+]

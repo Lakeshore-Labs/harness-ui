@@ -1,0 +1,12 @@
+{"t": 1795400000010, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": 1, "clientCapabilities": {"session": {"configOptions": {"boolean": {}}}}}}}
+{"t": 1795400000020, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": true, "promptCapabilities": {}, "sessionCapabilities": {}}}}}
+{"t": 1795400000030, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 1, "method": "session/new", "params": {"cwd": "/home/user/project/workspace", "mcpServers": []}}}
+{"t": 1795400000040, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess-bool-1", "configOptions": [{"type": "boolean", "id": "fast", "name": "Fast mode", "description": "Answer faster, more briefly.", "currentValue": false}]}}}
+{"t": 1795400000050, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 2, "method": "session/prompt", "params": {"sessionId": "sess-bool-1", "prompt": [{"type": "text", "text": "Hi."}]}}}
+{"t": 1795400000060, "dir": "a2c", "msg": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess-bool-1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Hello! How can I help you today?"}}}}}
+{"t": 1795400000070, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}
+{"t": 1795400000080, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 3, "method": "session/set_config_option", "params": {"sessionId": "sess-bool-1", "configId": "fast", "type": "boolean", "value": true}}}
+{"t": 1795400000090, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 3, "result": {"configOptions": [{"type": "boolean", "id": "fast", "name": "Fast mode", "description": "Answer faster, more briefly.", "currentValue": true}]}}}
+{"t": 1795400000100, "dir": "c2a", "msg": {"jsonrpc": "2.0", "id": 4, "method": "session/prompt", "params": {"sessionId": "sess-bool-1", "prompt": [{"type": "text", "text": "Hi again."}]}}}
+{"t": 1795400000110, "dir": "a2c", "msg": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess-bool-1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Hi!"}}}}}
+{"t": 1795400000120, "dir": "a2c", "msg": {"jsonrpc": "2.0", "id": 4, "result": {"stopReason": "end_turn"}}}

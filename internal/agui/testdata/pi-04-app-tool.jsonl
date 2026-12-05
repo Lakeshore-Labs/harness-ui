@@ -1,0 +1,21 @@
+{"runId":"r1","threadId":"2","type":"RUN_STARTED"}
+{"snapshot":{"sessionId":"2"},"type":"STATE_SNAPSHOT"}
+{"parentMessageId":"toolu_011UdxmKA9bfUrdsEedw2Psf-message","toolCallId":"toolu_011UdxmKA9bfUrdsEedw2Psf","toolCallName":"tool_search","type":"TOOL_CALL_START"}
+{"activityType":"acp:tool","content":{"kind":"other","status":"in_progress","title":"tool_search","toolCallId":"toolu_011UdxmKA9bfUrdsEedw2Psf"},"messageId":"tool-toolu_011UdxmKA9bfUrdsEedw2Psf","replace":true,"type":"ACTIVITY_SNAPSHOT"}
+{"delta":"{\"query\":\"browser_time\"}","toolCallId":"toolu_011UdxmKA9bfUrdsEedw2Psf","type":"TOOL_CALL_ARGS"}
+{"toolCallId":"toolu_011UdxmKA9bfUrdsEedw2Psf","type":"TOOL_CALL_END"}
+{"delta":[{"op":"add","path":"/usage","value":{"size":200000,"used":639}}],"type":"STATE_DELTA"}
+{"content":"Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser.","messageId":"r1-1","metadata":{"acp":{"content":[{"content":{"text":"Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser.","type":"text"},"type":"content"}],"kind":"other","rawOutput":[{"text":"Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser.","type":"text"}],"status":"completed","title":"tool_search"}},"role":"tool","toolCallId":"toolu_011UdxmKA9bfUrdsEedw2Psf","type":"TOOL_CALL_RESULT"}
+{"delta":[{"op":"add","path":"/usage","value":{"size":200000,"used":746}}],"type":"STATE_DELTA"}
+{"parentMessageId":"toolu_011UdxmKA9bfUrdsEedw2Psf-message","toolCallId":"toolu_01SEyiWUgLHF55g36pMng21u","toolCallName":"browser_time","type":"TOOL_CALL_START"}
+{"delta":"{}","toolCallId":"toolu_01SEyiWUgLHF55g36pMng21u","type":"TOOL_CALL_ARGS"}
+{"toolCallId":"toolu_01SEyiWUgLHF55g36pMng21u","type":"TOOL_CALL_END"}
+{"outcome":{"pendingToolCallIds":["toolu_01SEyiWUgLHF55g36pMng21u"],"type":"success"},"runId":"r1","threadId":"2","type":"RUN_FINISHED"}
+{"runId":"r2","threadId":"2","type":"RUN_STARTED"}
+{"snapshot":{"sessionId":"2","usage":{"size":200000,"used":746}},"type":"STATE_SNAPSHOT"}
+{"messageId":"r2-1","role":"assistant","type":"TEXT_MESSAGE_START"}
+{"delta":"It's 9:00 AM on Saturday, November 21, 2026, in the America/Los_Angeles","messageId":"r2-1","type":"TEXT_MESSAGE_CONTENT"}
+{"delta":" time zone (GMT-0800).","messageId":"r2-1","type":"TEXT_MESSAGE_CONTENT"}
+{"delta":[{"op":"add","path":"/usage","value":{"size":200000,"used":846}}],"type":"STATE_DELTA"}
+{"messageId":"r2-1","type":"TEXT_MESSAGE_END"}
+{"outcome":{"type":"success"},"runId":"r2","threadId":"2","type":"RUN_FINISHED"}

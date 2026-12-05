@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "examples/host/page"
+  - "examples/workbench/page"
+
+allowBuilds:
+  esbuild: true
+  msw: false
+  protobufjs: false

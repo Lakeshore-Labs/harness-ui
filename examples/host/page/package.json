@@ -1,0 +1,35 @@
+{
+  "name": "host-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The example host's /desktop/ page: the desktop with each storage as an app, the person's ~/Desktop as its icons, and harness-ui's chat in its right sidebar.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && touch dist/.gitkeep",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@base-ui/react": "^1.9.0",
+    "@harness-ui/react": "workspace:*",
+    "@harness-ui/ui": "workspace:*",
+    "@lakeshore-labs/computer-react": "github:Lakeshore-Labs/computer#d916667b5a41c7b5d1ce0f89c23bcb395696dc02&path:/packages/react",
+    "@lakeshore-labs/databox-desktop": "github:Lakeshore-Labs/databox#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/desktop",
+    "@lakeshore-labs/databox-react": "github:Lakeshore-Labs/databox#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react",
+    "@lakeshore-labs/desktop-react": "github:Lakeshore-Labs/desktop#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react",
+    "@w3c/webmcp-polyfill": "0.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
+    "tailwindcss": "^4",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.8"
+  }
+}

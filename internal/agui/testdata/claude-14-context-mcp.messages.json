@@ -1,0 +1,107 @@
+[
+ {
+  "id": "toolu_01EeEjU7Pn1jMSLGFLo43ybf-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__everything__echo\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01EeEjU7Pn1jMSLGFLo43ybf",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"message\":\"teal\"}",
+     "name": "mcp__everything__echo"
+    },
+    "id": "toolu_01GTQrwc1HyMCkfe5u6m5dy1",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01EeEjU7Pn1jMSLGFLo43ybf"
+  },
+  "id": "tool-toolu_01EeEjU7Pn1jMSLGFLo43ybf",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__everything__echo",
+  "id": "ctx-run-1-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__everything__echo",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__everything__echo"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01EeEjU7Pn1jMSLGFLo43ybf"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "everything: echo",
+   "toolCallId": "toolu_01GTQrwc1HyMCkfe5u6m5dy1"
+  },
+  "id": "tool-toolu_01GTQrwc1HyMCkfe5u6m5dy1",
+  "role": "activity"
+ },
+ {
+  "content": "Echo: teal",
+  "id": "ctx-run-1-2",
+  "metadata": {
+   "acp": {
+    "title": "everything: echo",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Echo: teal",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Echo: teal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01GTQrwc1HyMCkfe5u6m5dy1"
+ },
+ {
+  "content": "The echo tool sent back \"Echo: teal\", which is your favourite colour.",
+  "id": "ctx-run-1-3",
+  "role": "assistant"
+ }
+]

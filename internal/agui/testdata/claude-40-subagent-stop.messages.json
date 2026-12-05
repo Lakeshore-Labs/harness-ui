@@ -1,0 +1,200 @@
+[
+ {
+  "activityType": "acp:subagent",
+  "content": {
+   "capabilities": {
+    "cancel": {}
+   },
+   "description": "general-purpose",
+   "sessionId": "a28b9bcd93d62e3dc",
+   "state": {
+    "state": "idle",
+    "stopReason": "cancelled"
+   },
+   "title": "Run sleep command"
+  },
+  "id": "subagent-a28b9bcd93d62e3dc",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Use your Bash tool to run the shell command `sleep 60 \u0026\u0026 echo done` (set the Bash timeout to at least 90000 ms). Then report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01Vikja7TakoHPHEcHKAh6kT",
+   "recipientMessageId": "toolu_01Vikja7TakoHPHEcHKAh6kT",
+   "recipientSessionId": "a28b9bcd93d62e3dc",
+   "senderSessionId": "255a37aa-a323-409d-8460-3065daae7cb1"
+  },
+  "id": "message-255a37aa-a323-409d-8460-3065daae7cb1-toolu_01Vikja7TakoHPHEcHKAh6kT",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:session_message",
+  "content": {
+   "content": [
+    {
+     "text": "Use your Bash tool to run the shell command `sleep 60 \u0026\u0026 echo done` (set the Bash timeout to at least 90000 ms). Then report exactly what it printed.",
+     "type": "text"
+    }
+   ],
+   "messageId": "toolu_01Vikja7TakoHPHEcHKAh6kT",
+   "recipientSessionId": "a28b9bcd93d62e3dc",
+   "senderMessageId": "toolu_01Vikja7TakoHPHEcHKAh6kT",
+   "senderSessionId": "255a37aa-a323-409d-8460-3065daae7cb1"
+  },
+  "id": "message-a28b9bcd93d62e3dc-toolu_01Vikja7TakoHPHEcHKAh6kT",
+  "role": "activity",
+  "subagentRunId": "a28b9bcd93d62e3dc"
+ },
+ {
+  "id": "toolu_019UY8znsX5uD2qUtPDFoxxx-message",
+  "role": "assistant",
+  "subagentRunId": "a28b9bcd93d62e3dc",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"sleep 60 \u0026\u0026 echo done\",\"timeout\":90000}",
+     "name": "Bash"
+    },
+    "id": "toolu_019UY8znsX5uD2qUtPDFoxxx",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "\u003ctool_use_error\u003eBlocked: sleep 60 followed by: echo done. To wait for a condition, use Monitor with an until-loop (e.g. `until \u003ccheck\u003e; do sleep 2; done`). To wait for a command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block.\u003c/tool_use_error\u003e",
+   "terminal_exit": {
+    "exit_code": null,
+    "signal": null,
+    "terminal_id": "toolu_019UY8znsX5uD2qUtPDFoxxx"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_019UY8znsX5uD2qUtPDFoxxx"
+   },
+   "title": "sleep 60 \u0026\u0026 echo done",
+   "toolCallId": "toolu_019UY8znsX5uD2qUtPDFoxxx"
+  },
+  "id": "terminal-toolu_019UY8znsX5uD2qUtPDFoxxx",
+  "role": "activity",
+  "subagentRunId": "a28b9bcd93d62e3dc"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_019UY8znsX5uD2qUtPDFoxxx",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "sleep 60 \u0026\u0026 echo done",
+   "toolCallId": "toolu_019UY8znsX5uD2qUtPDFoxxx"
+  },
+  "id": "tool-toolu_019UY8znsX5uD2qUtPDFoxxx",
+  "role": "activity",
+  "subagentRunId": "a28b9bcd93d62e3dc"
+ },
+ {
+  "content": "failed",
+  "error": "failed",
+  "id": "BqwICGq-1",
+  "metadata": {
+   "acp": {
+    "title": "sleep 60 \u0026\u0026 echo done",
+    "kind": "execute",
+    "status": "failed",
+    "content": [
+     {
+      "terminalId": "toolu_019UY8znsX5uD2qUtPDFoxxx",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "subagentRunId": "a28b9bcd93d62e3dc",
+  "toolCallId": "toolu_019UY8znsX5uD2qUtPDFoxxx"
+ },
+ {
+  "content": "The foreground `sleep` was blocked, so I'll run the command in the background instead.",
+  "id": "BqwICGq-2",
+  "role": "assistant",
+  "subagentRunId": "a28b9bcd93d62e3dc",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"sleep 60 \u0026\u0026 echo done\",\"timeout\":90000,\"run_in_background\":true}",
+     "name": "Bash"
+    },
+    "id": "toolu_01VRYJnEPiUk1WN1stvhnrB5",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "Command running in background with ID: bk847u3yj. Output is being written to: /private/tmp/claude-501/-work-harness-ui-dev-workspace/255a37aa-a323-409d-8460-3065daae7cb1/tasks/bk847u3yj.output. If it exits while you are still working you will be notified, but it is terminated when you give your final response and no notification can follow that — so do not end your turn to wait for it; if you need its result, wait for it before giving your final response. To check interim output, use Read on that file path.",
+   "terminal_exit": {
+    "exit_code": null,
+    "signal": null,
+    "terminal_id": "toolu_01VRYJnEPiUk1WN1stvhnrB5"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_01VRYJnEPiUk1WN1stvhnrB5"
+   },
+   "title": "sleep 60 \u0026\u0026 echo done",
+   "toolCallId": "toolu_01VRYJnEPiUk1WN1stvhnrB5"
+  },
+  "id": "terminal-toolu_01VRYJnEPiUk1WN1stvhnrB5",
+  "role": "activity",
+  "subagentRunId": "a28b9bcd93d62e3dc"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_01VRYJnEPiUk1WN1stvhnrB5",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "sleep 60 \u0026\u0026 echo done",
+   "toolCallId": "toolu_01VRYJnEPiUk1WN1stvhnrB5"
+  },
+  "id": "tool-toolu_01VRYJnEPiUk1WN1stvhnrB5",
+  "role": "activity",
+  "subagentRunId": "a28b9bcd93d62e3dc"
+ },
+ {
+  "content": "completed",
+  "id": "BqwICGq-3",
+  "metadata": {
+   "acp": {
+    "title": "sleep 60 \u0026\u0026 echo done",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "toolu_01VRYJnEPiUk1WN1stvhnrB5",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "subagentRunId": "a28b9bcd93d62e3dc",
+  "toolCallId": "toolu_01VRYJnEPiUk1WN1stvhnrB5"
+ }
+]

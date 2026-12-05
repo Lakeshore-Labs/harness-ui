@@ -1,0 +1,9 @@
+{"runId":"r1","threadId":"sess-url-1","type":"RUN_STARTED"}
+{"snapshot":{"sessionId":"sess-url-1"},"type":"STATE_SNAPSHOT"}
+{"outcome":{"interrupts":[{"id":"r1-1","message":"Please authorize access to your repositories.","metadata":{"acp":{"elicitationId":"github-oauth-001","url":"https://agent.example.com/connect?elicitationId=github-oauth-001"}},"reason":"input_required","responseSchema":{"properties":{},"type":"object"}}],"type":"interrupt"},"runId":"r1","threadId":"sess-url-1","type":"RUN_FINISHED"}
+{"runId":"r2","threadId":"sess-url-1","type":"RUN_STARTED"}
+{"snapshot":{"sessionId":"sess-url-1"},"type":"STATE_SNAPSHOT"}
+{"messageId":"r2-1","role":"assistant","type":"TEXT_MESSAGE_START"}
+{"delta":"Connected: you have 3 repositories.","messageId":"r2-1","type":"TEXT_MESSAGE_CONTENT"}
+{"messageId":"r2-1","type":"TEXT_MESSAGE_END"}
+{"outcome":{"type":"success"},"runId":"r2","threadId":"sess-url-1","type":"RUN_FINISHED"}

@@ -1,0 +1,34 @@
+{
+  "commands": [
+    "agents",
+    "autocompact",
+    "compact",
+    "config",
+    "context",
+    "debug",
+    "doctor",
+    "effort",
+    "export",
+    "init",
+    "logout",
+    "mcp",
+    "model",
+    "plan",
+    "reload",
+    "rename",
+    "review",
+    "security-review",
+    "session",
+    "skills",
+    "status",
+    "thinking",
+    "tools",
+    "usage"
+  ],
+  "agents": [
+    "Explore",
+    "Plan",
+    "default",
+    "general-purpose"
+  ]
+}

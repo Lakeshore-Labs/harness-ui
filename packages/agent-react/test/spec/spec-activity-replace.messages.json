@@ -1,0 +1,24 @@
+[
+ {
+  "id": "msg-1",
+  "role": "assistant",
+  "content": "Planning."
+ },
+ {
+  "id": "plan-1",
+  "role": "activity",
+  "activityType": "PLAN",
+  "content": {
+   "steps": [
+    "a",
+    "b"
+   ],
+   "done": 1
+  }
+ },
+ {
+  "id": "msg-2",
+  "role": "assistant",
+  "content": "Step a is done."
+ }
+]

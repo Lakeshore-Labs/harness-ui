@@ -1,0 +1,131 @@
+[
+ {
+  "id": "toolu_01Sn4VuXPM4WhKuP9WVgiKVv-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__basic__get-time\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01Sn4VuXPM4WhKuP9WVgiKVv",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "get-time"
+    },
+    "id": "toolu_01SAYdRs32hEUZrgPLZx3QQz",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01Sn4VuXPM4WhKuP9WVgiKVv"
+  },
+  "id": "tool-toolu_01Sn4VuXPM4WhKuP9WVgiKVv",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__basic__get-time",
+  "id": "run-1-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__basic__get-time",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__basic__get-time"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01Sn4VuXPM4WhKuP9WVgiKVv"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "basic: get-time",
+   "toolCallId": "toolu_01SAYdRs32hEUZrgPLZx3QQz"
+  },
+  "id": "tool-toolu_01SAYdRs32hEUZrgPLZx3QQz",
+  "role": "activity"
+ },
+ {
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://get-time/mcp-app.html"
+   }
+  },
+  "content": "{\"time\":\"2026-11-22T07:03:31.760Z\"}",
+  "id": "run-1-2",
+  "metadata": {
+   "acp": {
+    "title": "basic: get-time",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "{\"time\":\"2026-11-22T07:03:31.760Z\"}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "{\"time\":\"2026-11-22T07:03:31.760Z\"}"
+   }
+  },
+  "role": "tool",
+  "structuredContent": {
+   "time": "2026-11-22T07:03:31.760Z"
+  },
+  "toolCallId": "toolu_01SAYdRs32hEUZrgPLZx3QQz"
+ },
+ {
+  "activityType": "mcp-apps",
+  "content": {
+   "resourceUri": "ui://get-time/mcp-app.html",
+   "result": {
+    "content": [
+     {
+      "text": "2026-11-22T07:03:31.760Z",
+      "type": "text"
+     }
+    ],
+    "structuredContent": {
+     "time": "2026-11-22T07:03:31.760Z"
+    }
+   },
+   "serverId": "basic",
+   "toolCallId": "toolu_01SAYdRs32hEUZrgPLZx3QQz"
+  },
+  "id": "mcp-app-toolu_01SAYdRs32hEUZrgPLZx3QQz",
+  "role": "activity"
+ },
+ {
+  "content": "The server time is 2026-11-22T07:03:31.760Z (about 7:03 AM UTC on November 22, 2026).",
+  "id": "run-1-3",
+  "role": "assistant"
+ }
+]

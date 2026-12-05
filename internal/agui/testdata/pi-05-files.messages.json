@@ -1,0 +1,195 @@
+[
+ {
+  "id": "call_4621674826119754212-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"path\":\"notes/pi-check.txt\",\"content\":\"one\\ntwo\\n\"}",
+     "name": "Write"
+    },
+    "id": "call_4621674826119754212",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"path\":\"notes/pi-check.txt\",\"edits\":[{\"oldText\":\"two\",\"newText\":\"three\"}]}",
+     "name": "Edit"
+    },
+    "id": "call_1347409877741099515",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"command\":\"cat notes/pi-check.txt\"}",
+     "name": "Bash"
+    },
+    "id": "call_11893313322647746824",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "edit",
+   "locations": [
+    {
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+    }
+   ],
+   "status": "pending",
+   "title": "Write notes/pi-check.txt",
+   "toolCallId": "call_4621674826119754212"
+  },
+  "id": "tool-call_4621674826119754212",
+  "role": "activity"
+ },
+ {
+  "content": "[{\"type\":\"text\",\"text\":\"Successfully wrote to notes/pi-check.txt\"}]",
+  "id": "SfaDqYl-1",
+  "metadata": {
+   "acp": {
+    "title": "Write notes/pi-check.txt",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+     }
+    ],
+    "content": [
+     {
+      "newText": "one\ntwo\n",
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Successfully wrote to notes/pi-check.txt"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_4621674826119754212"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "newText": "three",
+     "oldText": "two",
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+     "type": "diff"
+    }
+   ],
+   "kind": "edit",
+   "locations": [
+    {
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+    }
+   ],
+   "status": "pending",
+   "title": "Edit notes/pi-check.txt",
+   "toolCallId": "call_1347409877741099515"
+  },
+  "id": "tool-call_1347409877741099515",
+  "role": "activity"
+ },
+ {
+  "content": "[{\"type\":\"text\",\"text\":\"Successfully replaced 1 block(s) in notes/pi-check.txt.\"}]",
+  "id": "SfaDqYl-2",
+  "metadata": {
+   "acp": {
+    "title": "Edit notes/pi-check.txt",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "line": 2,
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+     }
+    ],
+    "content": [
+     {
+      "newText": "three",
+      "oldText": "two",
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Successfully replaced 1 block(s) in notes/pi-check.txt."
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_1347409877741099515"
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "one\nthree\n",
+   "terminal_exit": {
+    "exit_code": 0,
+    "signal": null,
+    "terminal_id": "call_11893313322647746824"
+   },
+   "terminal_info": {
+    "terminal_id": "call_11893313322647746824"
+   },
+   "title": "cat notes/pi-check.txt",
+   "toolCallId": "call_11893313322647746824"
+  },
+  "id": "terminal-call_11893313322647746824",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "call_11893313322647746824",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "cat notes/pi-check.txt",
+   "toolCallId": "call_11893313322647746824"
+  },
+  "id": "tool-call_11893313322647746824",
+  "role": "activity"
+ },
+ {
+  "content": "completed",
+  "id": "SfaDqYl-3",
+  "metadata": {
+   "acp": {
+    "title": "cat notes/pi-check.txt",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "call_11893313322647746824",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_11893313322647746824"
+ },
+ {
+  "content": "The file `notes/pi-check.txt` was created, updated, and verified:\n\n```\none\nthree\n```",
+  "id": "SfaDqYl-4",
+  "role": "assistant"
+ }
+]

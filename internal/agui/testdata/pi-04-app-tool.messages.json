@@ -1,0 +1,68 @@
+[
+ {
+  "id": "toolu_011UdxmKA9bfUrdsEedw2Psf-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"browser_time\"}",
+     "name": "tool_search"
+    },
+    "id": "toolu_011UdxmKA9bfUrdsEedw2Psf",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "browser_time"
+    },
+    "id": "toolu_01SEyiWUgLHF55g36pMng21u",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "in_progress",
+   "title": "tool_search",
+   "toolCallId": "toolu_011UdxmKA9bfUrdsEedw2Psf"
+  },
+  "id": "tool-toolu_011UdxmKA9bfUrdsEedw2Psf",
+  "role": "activity"
+ },
+ {
+  "content": "Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser.",
+  "id": "r1-1",
+  "metadata": {
+   "acp": {
+    "title": "tool_search",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Loaded 1 tool. They are available from your next call:\n- mcp__web__browser_time: The user's local date, time and time zone, from their browser."
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_011UdxmKA9bfUrdsEedw2Psf"
+ },
+ {
+  "content": "It's 9:00 AM on Saturday, November 21, 2026, in the America/Los_Angeles time zone (GMT-0800).",
+  "id": "r2-1",
+  "role": "assistant"
+ }
+]

@@ -1,0 +1,4 @@
+@import "@harness-ui/ui/globals.css";
+@import "@harness-ui/ui/generative-ui.css"; /* the demo opts in to generative UI */
+@source "./**/*.{ts,tsx}"; /* this app's own components */
+@import "@harness-ui/voice/voice.css"; /* the voice call */

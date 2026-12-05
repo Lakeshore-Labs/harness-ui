@@ -1,0 +1,342 @@
+// Package server serves an agent.Agent over HTTP (AG-UI over SSE). It only maps routes to the
+// agent's operations: Handler's /threads routes are for clients that list, restore and rejoin
+// threads (assistant-ui's durable threads), whose runs (POST /threads/{id}/runs) outlive their
+// request; AGUI is a plain AG-UI endpoint (leaving a run stops it), mounted where the host wants.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"iter"
+	"log/slog"
+	"net/http"
+
+	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/events"
+	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/types"
+	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/encoding/sse"
+	acp "github.com/coder/acp-go-sdk"
+
+	"github.com/Lakeshore-Labs/harness-ui/agent"
+)
+
+// ErrForbidden from resolve answers 403; any other resolve error answers 503.
+var ErrForbidden = errors.New("forbidden")
+
+// Threads is the host's record of who has which thread, for a server several users share, with
+// the caller in the request's ctx: what only the library knows (the agent's new ids, a delete
+// done). Any may be nil: the agent's own list (session/list), nothing recorded. The host also checks
+// each /threads/{id} request's thread is the caller's.
+type Threads struct {
+	// List is the caller's threads, newest first (GET /threads); Running is filled in here.
+	List func(ctx context.Context) ([]agent.Summary, error)
+	// Created records a thread just made for the caller (POST /threads, fork). An error deletes the
+	// thread (closes it, for an agent that can't delete) and fails the request: its id may already be
+	// in the host's record for someone else, the likeliest reason recording it fails.
+	Created func(ctx context.Context, threadID string) error
+	// Deleted forgets a thread the agent has deleted (DELETE /threads/{id}). The thread is gone
+	// either way: an error is logged and the request still succeeds.
+	Deleted func(ctx context.Context, threadID string) error
+}
+
+// Handler serves the agent that resolve picks for a request (the host's choice: by user,
+// workspace...), with threads the host's record of them (Threads{} for none).
+func Handler(resolve func(*http.Request) (*agent.Agent, error), threads Threads) http.Handler {
+	mux := http.NewServeMux()
+	with := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+		return serve(resolve, f)
+	}
+	mux.HandleFunc("POST /threads", with(threads.newThread))
+	mux.HandleFunc("GET /capabilities", with(capabilities))
+	mux.HandleFunc("GET /options", with(options))
+	mux.HandleFunc("GET /threads", with(threads.listThreads))
+	mux.HandleFunc("GET /threads/{id}", with(getThread))
+	mux.HandleFunc("POST /threads/{id}", with(getThread)) // with the page's tools and instructions, for its first load
+	mux.HandleFunc("GET /threads/{id}/stream", with(stream))
+	mux.HandleFunc("GET /threads/{id}/state", with(state))
+	mux.HandleFunc("POST /threads/{id}/state", with(state)) // with the page's tools and instructions, for its first load
+	mux.HandleFunc("POST /threads/{id}/runs", with(runThread))
+	mux.HandleFunc("POST /threads/{id}/cancel", with(cancel))
+	mux.HandleFunc("POST /threads/{id}/steer", with(steer))
+	mux.HandleFunc("POST /threads/{id}/fork", with(threads.fork))
+	mux.HandleFunc("POST /threads/{id}/title", with(rename))
+	mux.HandleFunc("DELETE /threads/{id}", with(threads.deleteThread))
+	mux.HandleFunc("POST /threads/{id}/mcp-apps", with(mcpApps))
+	var links signIns
+	mux.HandleFunc("GET /auth", with(authMethods))
+	mux.HandleFunc("POST /auth", with(links.authenticate))
+	mux.HandleFunc("POST /auth/elicitations/{id}", with(links.answer))
+	mux.HandleFunc("POST /auth/terminal", with(links.terminalLogin))
+	mux.HandleFunc("POST /auth/terminal/{id}/input", with(links.terminalInput))
+	return mux
+}
+
+// AGUI is a plain AG-UI endpoint, for any AG-UI client (HttpAgent, CopilotKit): a POSTed
+// RunAgentInput runs in the ACP session its state.sessionId names (every state snapshot carries
+// it), or a new one, and its events stream back; closing the request stops the run. The host
+// mounts it at a path of its choosing, as AG-UI's server integrations take one. A run names its
+// thread and session in its body, so a host that checks ownership by path doesn't mount it.
+func AGUI(resolve func(*http.Request) (*agent.Agent, error)) http.Handler {
+	run := serve(resolve, run)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		run(w, r)
+	})
+}
+
+// serve answers a request with f on the agent resolve picks, an error as its status.
+func serve(resolve func(*http.Request) (*agent.Agent, error), f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a, err := resolve(r)
+		if err == nil {
+			err = f(a, w, r)
+		}
+		if e := (*acp.RequestError)(nil); agent.AuthRequired(err) && errors.As(err, &e) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			json.NewEncoder(w).Encode(e) // ACP's own error, which the page tells from the host's 401
+		} else if err != nil {
+			http.Error(w, err.Error(), status(err))
+		}
+	}
+}
+
+func status(err error) int {
+	switch {
+	case agent.AuthRequired(err): // ACP auth_required: the page offers the agent's sign-in (GET /auth)
+		return http.StatusUnauthorized
+	case errors.Is(err, ErrForbidden):
+		return http.StatusForbidden
+	case errors.Is(err, agent.ErrUnknownThread):
+		return http.StatusNotFound
+	case errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrTurn):
+		return http.StatusConflict
+	case errors.Is(err, agent.ErrBadInput):
+		return http.StatusBadRequest
+	case errors.Is(err, agent.ErrUnsupported):
+		return http.StatusNotImplemented
+	}
+	return http.StatusServiceUnavailable
+}
+
+// opened reads what a request that may open a thread's session brings, {tools, system}: the
+// page's tools (AG-UI tools) and instructions (text), which the session gets when it starts or
+// loads.
+func opened(r *http.Request) (agent.Open, error) {
+	var in agent.Open
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+		return in, errors.Join(agent.ErrBadInput, err)
+	}
+	return in, nil
+}
+
+// GET /options: the config options a new thread would start with (ACP session/options):
+// {configOptions}, which a page shows before its first message makes the thread, and sends back
+// with POST /threads. 501 when the agent can't say.
+func options(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	o, err := a.Options(r.Context())
+	if err != nil {
+		return err
+	}
+	return reply(w, map[string]any{"configOptions": o})
+}
+
+// POST /threads [{tools, system, configOptions}]: a new thread (ACP session) with the page's tools
+// and instructions, starting with the config options' values (GET /options, as the page set them); {id}.
+func (t Threads) newThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	o, err := opened(r)
+	if err != nil {
+		return err
+	}
+	id, err := a.NewThread(r.Context(), o)
+	return t.created(a, w, r, id, err)
+}
+
+// created records a new thread with the host and answers {id}; an error deletes it.
+func (t Threads) created(a *agent.Agent, w http.ResponseWriter, r *http.Request, id string, err error) error {
+	if err == nil && t.Created != nil {
+		if err = t.Created(r.Context(), id); err != nil {
+			ctx := context.WithoutCancel(r.Context())
+			if a.Delete(ctx, id) != nil {
+				a.Close(ctx, id)
+			}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return reply(w, map[string]string{"id": id})
+}
+
+// POST /threads/{id}/fork: a new thread with a copy of the thread's conversation (ACP
+// session/fork); {id}.
+func (t Threads) fork(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	id, err := a.Fork(r.Context(), r.PathValue("id"))
+	return t.created(a, w, r, id, err)
+}
+
+// GET /capabilities: what the agent declares about itself (AG-UI's AgentCapabilities), which the
+// page's agent returns from getCapabilities().
+func capabilities(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	return reply(w, a.Capabilities())
+}
+
+// GET /threads: [{id, title, running, updatedAt}], newest first.
+func (t Threads) listThreads(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	if t.List == nil {
+		list, err := a.Threads(r.Context())
+		if err != nil {
+			return err
+		}
+		return reply(w, list)
+	}
+	list, err := t.List(r.Context())
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		list[i].Running = a.Running(list[i].ID)
+	}
+	return reply(w, list)
+}
+
+// GET|POST [{tools, system}] /threads/{id}: {id, messages, running, runId, state}.
+func getThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	o, err := opened(r)
+	if err != nil {
+		return err
+	}
+	t, err := a.Thread(r.Context(), r.PathValue("id"), o)
+	if err != nil {
+		return err
+	}
+	return reply(w, t)
+}
+
+// GET /threads/{id}/stream: the current run from its first event, following it live.
+func stream(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	es, err := a.Connect(r.Context(), r.PathValue("id"))
+	if errors.Is(err, agent.ErrNoRun) {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	writeSSE(w, r, es)
+	return nil
+}
+
+// GET|POST [{tools, system}] /threads/{id}/state: the thread's state now, then each change, also between runs.
+func state(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	o, err := opened(r)
+	if err != nil {
+		return err
+	}
+	es, err := a.State(r.Context(), r.PathValue("id"), o)
+	if err != nil {
+		return err
+	}
+	writeSSE(w, r, es)
+	return nil
+}
+
+// POST /threads/{id}/cancel?run=: cancel the turn (only run's, when given).
+func cancel(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	if _, err := a.Abort(r.Context(), r.PathValue("id"), r.URL.Query().Get("run")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// POST /threads/{id}/steer {messages: [user message]}: send the message into the running turn:
+// {steered: true}, or {steered: false} when no turn is running (send it as a run instead).
+func steer(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	var in types.RunAgentInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		return errors.Join(agent.ErrBadInput, err)
+	}
+	steered, err := a.Steer(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	return reply(w, map[string]bool{"steered": steered})
+}
+
+// POST /threads/{id}/title {title}: rename the thread.
+func rename(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	var body struct{ Title string }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		return errors.Join(agent.ErrBadInput, err)
+	}
+	if err := a.Rename(r.Context(), r.PathValue("id"), body.Title); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// DELETE /threads/{id}: delete the thread in the harness.
+func (t Threads) deleteThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	if err := a.Delete(r.Context(), id); err != nil {
+		return err
+	}
+	if t.Deleted != nil {
+		if err := t.Deleted(r.Context(), id); err != nil {
+			slog.Warn("harness-ui: the host did not forget a deleted thread", "thread", id, "err", err)
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// run starts a run (AG-UI RunAgentInput) and streams its events; leaving stops it (AGUI).
+func run(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	return runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) { return a.Run(r.Context(), in) })
+}
+
+// POST /threads/{id}/runs: start a run on the thread; leaving only detaches (rejoin: /stream).
+func runThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+	return runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) {
+		return a.RunThread(r.Context(), r.PathValue("id"), in)
+	})
+}
+
+func runWith(w http.ResponseWriter, r *http.Request, start func(types.RunAgentInput) (iter.Seq[events.Event], error)) error {
+	var in types.RunAgentInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		return errors.Join(agent.ErrBadInput, err)
+	}
+	es, err := start(in)
+	if err != nil {
+		return err
+	}
+	writeSSE(w, r, es)
+	return nil
+}
+
+func writeSSE(w http.ResponseWriter, r *http.Request, es iter.Seq[events.Event]) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	out := sse.NewSSEWriter().WithLogger(slog.New(slog.DiscardHandler)) // a reader leaving is normal
+	for e := range es {
+		if err := out.WriteEvent(r.Context(), w, e); err != nil {
+			if r.Context().Err() == nil { // not the reader leaving: an event the stream could not carry
+				slog.Error("harness-ui: an event could not be sent; the stream ends", "path", r.URL.Path, "event", e.Type(), "err", err)
+			}
+			return
+		}
+	}
+}
+
+func reply(w http.ResponseWriter, v any) error {
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(v)
+}

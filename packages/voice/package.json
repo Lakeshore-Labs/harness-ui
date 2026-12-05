@@ -1,0 +1,44 @@
+{
+  "name": "@harness-ui/voice",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./voice.css": "./src/voice.css"
+  },
+  "dependencies": {
+    "lucide-react": "^1.77.0",
+    "sonner": "^2.0.8",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@harness-ui/react": "workspace:*",
+    "@harness-ui/ui": "workspace:*",
+    "@types/react": "^19",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17",
+    "react": "^19.3.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.73.0",
+    "@assistant-ui/react": "^0.15.37"
+  },
+  "peerDependencies": {
+    "@harness-ui/ui": "*",
+    "@types/react": "^19",
+    "react": "^19",
+    "@assistant-ui/react": "^0.15.37"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}

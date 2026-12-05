@@ -1,0 +1,18 @@
+/* The standalone page (the demo, the harness-ui command): Tailwind with its reset, the fonts, the
+   default colors and the components. An app with its own Tailwind and theme imports
+   components.css alone. */
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "./tokens.css";
+@import "./components.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "@harness-ui/voice-elevenlabs",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/",
+    "agents": "elevenlabs agents"
+  },
+  "exports": {
+    ".": "./src/session.tsx",
+    "./scribe": "./src/scribe.ts",
+    "./speech": "./src/speech.ts"
+  },
+  "dependencies": {
+    "@elevenlabs/client": "1.37.1",
+    "@elevenlabs/react": "1.23.1",
+    "@ricky0123/vad-web": "0.0.31"
+  },
+  "devDependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@elevenlabs/cli": "1.14.2",
+    "@eslint/js": "^10",
+    "@harness-ui/voice": "workspace:*",
+    "@types/react": "^19",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17",
+    "react": "^19.3.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.73.0"
+  },
+  "peerDependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@harness-ui/voice": "*",
+    "@types/react": "^19",
+    "react": "^19"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}

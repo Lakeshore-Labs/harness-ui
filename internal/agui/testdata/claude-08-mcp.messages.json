@@ -1,0 +1,193 @@
+[
+ {
+  "id": "toolu_01Si5tDCrPZit9R23xB5hLgZ-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__everything__echo,mcp__everything__trigger-elicitation-request\",\"max_results\":2}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01Si5tDCrPZit9R23xB5hLgZ",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"message\":\"hello from mcp\"}",
+     "name": "mcp__everything__echo"
+    },
+    "id": "toolu_013WBjK7XBJbE4qqhn4uCXpF",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01Si5tDCrPZit9R23xB5hLgZ"
+  },
+  "id": "tool-toolu_01Si5tDCrPZit9R23xB5hLgZ",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__everything__echo\nTool: mcp__everything__trigger-elicitation-request",
+  "id": "F9QhGgM-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__everything__echo",
+       "type": "text"
+      },
+      "type": "content"
+     },
+     {
+      "content": {
+       "text": "Tool: mcp__everything__trigger-elicitation-request",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__everything__echo"
+     },
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__everything__trigger-elicitation-request"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01Si5tDCrPZit9R23xB5hLgZ"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "mcp__everything__echo",
+   "toolCallId": "toolu_013WBjK7XBJbE4qqhn4uCXpF"
+  },
+  "id": "tool-toolu_013WBjK7XBJbE4qqhn4uCXpF",
+  "role": "activity"
+ },
+ {
+  "content": "Echo: hello from mcp",
+  "id": "uNHvA3Z-1",
+  "metadata": {
+   "acp": {
+    "title": "mcp__everything__echo",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Echo: hello from mcp",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Echo: hello from mcp"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_013WBjK7XBJbE4qqhn4uCXpF"
+ },
+ {
+  "id": "toolu_01MZ9hdCe37qaDp4wFNBFjSd-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{}",
+     "name": "mcp__everything__trigger-elicitation-request"
+    },
+    "id": "toolu_01MZ9hdCe37qaDp4wFNBFjSd",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "mcp__everything__trigger-elicitation-request",
+   "toolCallId": "toolu_01MZ9hdCe37qaDp4wFNBFjSd"
+  },
+  "id": "tool-toolu_01MZ9hdCe37qaDp4wFNBFjSd",
+  "role": "activity"
+ },
+ {
+  "content": "✅ User provided the requested information!\nUser inputs:\n- Name: Ada Lovelace\n- Agreed to terms: true\n- Favorite first line: Call me Ishmael.\n- Email: ada@example.com\n- Homepage: https://example.com\n- Birthdate: 1815-12-10\n- Favorite integer: 7\n- Favorite number: 2.5\n- Favorite friend: Phoebe\n- Favorite instruments: Piano, Violin\n- Favorite hero: hero-3\n- Favorite fish: fish-2\n- Favorite pet: pet-2\n\nRaw result: {\n  \"action\": \"accept\",\n  \"content\": {\n    \"name\": \"Ada Lovelace\",\n    \"check\": true,\n    \"firstLine\": \"Call me Ishmael.\",\n    \"email\": \"ada@example.com\",\n    \"homepage\": \"https://example.com\",\n    \"birthdate\": \"1815-12-10\",\n    \"integer\": 7,\n    \"number\": 2.5,\n    \"untitledSingleSelectEnum\": \"Phoebe\",\n    \"untitledMultipleSelectEnum\": [\n      \"Piano\",\n      \"Violin\"\n    ],\n    \"titledSingleSelectEnum\": \"hero-3\",\n    \"titledMultipleSelectEnum\": [\n      \"fish-2\"\n    ],\n    \"legacyTitledEnum\": \"pet-2\"\n  }\n}",
+  "id": "jjP2Kqe-1",
+  "metadata": {
+   "acp": {
+    "title": "mcp__everything__trigger-elicitation-request",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "✅ User provided the requested information!",
+       "type": "text"
+      },
+      "type": "content"
+     },
+     {
+      "content": {
+       "text": "User inputs:\n- Name: Ada Lovelace\n- Agreed to terms: true\n- Favorite first line: Call me Ishmael.\n- Email: ada@example.com\n- Homepage: https://example.com\n- Birthdate: 1815-12-10\n- Favorite integer: 7\n- Favorite number: 2.5\n- Favorite friend: Phoebe\n- Favorite instruments: Piano, Violin\n- Favorite hero: hero-3\n- Favorite fish: fish-2\n- Favorite pet: pet-2",
+       "type": "text"
+      },
+      "type": "content"
+     },
+     {
+      "content": {
+       "text": "\nRaw result: {\n  \"action\": \"accept\",\n  \"content\": {\n    \"name\": \"Ada Lovelace\",\n    \"check\": true,\n    \"firstLine\": \"Call me Ishmael.\",\n    \"email\": \"ada@example.com\",\n    \"homepage\": \"https://example.com\",\n    \"birthdate\": \"1815-12-10\",\n    \"integer\": 7,\n    \"number\": 2.5,\n    \"untitledSingleSelectEnum\": \"Phoebe\",\n    \"untitledMultipleSelectEnum\": [\n      \"Piano\",\n      \"Violin\"\n    ],\n    \"titledSingleSelectEnum\": \"hero-3\",\n    \"titledMultipleSelectEnum\": [\n      \"fish-2\"\n    ],\n    \"legacyTitledEnum\": \"pet-2\"\n  }\n}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "✅ User provided the requested information!"
+     },
+     {
+      "type": "text",
+      "text": "User inputs:\n- Name: Ada Lovelace\n- Agreed to terms: true\n- Favorite first line: Call me Ishmael.\n- Email: ada@example.com\n- Homepage: https://example.com\n- Birthdate: 1815-12-10\n- Favorite integer: 7\n- Favorite number: 2.5\n- Favorite friend: Phoebe\n- Favorite instruments: Piano, Violin\n- Favorite hero: hero-3\n- Favorite fish: fish-2\n- Favorite pet: pet-2"
+     },
+     {
+      "type": "text",
+      "text": "\nRaw result: {\n  \"action\": \"accept\",\n  \"content\": {\n    \"name\": \"Ada Lovelace\",\n    \"check\": true,\n    \"firstLine\": \"Call me Ishmael.\",\n    \"email\": \"ada@example.com\",\n    \"homepage\": \"https://example.com\",\n    \"birthdate\": \"1815-12-10\",\n    \"integer\": 7,\n    \"number\": 2.5,\n    \"untitledSingleSelectEnum\": \"Phoebe\",\n    \"untitledMultipleSelectEnum\": [\n      \"Piano\",\n      \"Violin\"\n    ],\n    \"titledSingleSelectEnum\": \"hero-3\",\n    \"titledMultipleSelectEnum\": [\n      \"fish-2\"\n    ],\n    \"legacyTitledEnum\": \"pet-2\"\n  }\n}"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01MZ9hdCe37qaDp4wFNBFjSd"
+ },
+ {
+  "content": "I called both tools on the \"everything\" MCP server. Here is exactly what each returned.\n\n**1. `echo` with `\"hello from mcp\"`:**\n```\nEcho: hello from mcp\n```\n\n**2. `trigger-elicitation-request`:**\n```\n✅ User provided the requested information!User inputs:\n- Name: Ada Lovelace\n- Agreed to terms: true\n- Favorite first line: Call me Ishmael.\n- Email: ada@example.com\n- Homepage: https://example.com\n- Birthdate: 1815-12-10\n- Favorite integer: 7\n- Favorite number: 2.5\n- Favorite friend: Phoebe\n- Favorite instruments: Piano, Violin\n- Favorite hero: hero-3\n- Favorite fish: fish-2\n- Favorite pet: pet-2\nRaw result: {\n  \"action\": \"accept\",\n  \"content\": {\n    \"name\": \"Ada Lovelace\",\n    \"check\": true,\n    \"firstLine\": \"Call me Ishmael.\",\n    \"email\": \"ada@example.com\",\n    \"homepage\": \"https://example.com\",\n    \"birthdate\": \"1815-12-10\",\n    \"integer\": 7,\n    \"number\": 2.5,\n    \"untitledSingleSelectEnum\": \"Phoebe\",\n    \"untitledMultipleSelectEnum\": [\n      \"Piano\",\n      \"Violin\"\n    ],\n    \"titledSingleSelectEnum\": \"hero-3\",\n    \"titledMultipleSelectEnum\": [\n      \"fish-2\"\n    ],\n    \"legacyTitledEnum\": \"pet-2\"\n  }\n}\n```\n\nThe elicitation came back as accepted with a full form of answers. I didn't enter any of those values, and this session is non-interactive, so you probably weren't shown a form either. The answers look like sample data, so whatever handles elicitation requests in this setup likely filled the form in automatically.",
+  "id": "jjP2Kqe-2",
+  "role": "assistant"
+ }
+]

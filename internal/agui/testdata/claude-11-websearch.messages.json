@@ -1,0 +1,166 @@
+[
+ {
+  "id": "toolu_01U3kMNgf7hc1eygJoidEry7-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:WebSearch,WebFetch\",\"max_results\":2}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01U3kMNgf7hc1eygJoidEry7",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"query\":\"Go latest release version go.dev November 2026\",\"mode\":\"standard\"}",
+     "name": "WebSearch"
+    },
+    "id": "toolu_015GZN71xKSjPCzv61VQ2Vca",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01U3kMNgf7hc1eygJoidEry7"
+  },
+  "id": "tool-toolu_01U3kMNgf7hc1eygJoidEry7",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: WebSearch\nTool: WebFetch",
+  "id": "dXQcuJb-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: WebSearch",
+       "type": "text"
+      },
+      "type": "content"
+     },
+     {
+      "content": {
+       "text": "Tool: WebFetch",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "WebSearch"
+     },
+     {
+      "type": "tool_reference",
+      "tool_name": "WebFetch"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01U3kMNgf7hc1eygJoidEry7"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "fetch",
+   "status": "pending",
+   "title": "Search \"Go latest release version go.dev November 2026\"",
+   "toolCallId": "toolu_015GZN71xKSjPCzv61VQ2Vca"
+  },
+  "id": "tool-toolu_015GZN71xKSjPCzv61VQ2Vca",
+  "role": "activity"
+ },
+ {
+  "content": "Release History (https://go.dev/doc/devel/release)\nRelease History (https://golang.google.cn/doc/devel/release)\ngo.googlesource.com (https://go.googlesource.com/website/+/HEAD/cmd/golangorg/testdata/release.txt)\ngo.googlesource.com (https://go.googlesource.com/website/+/2a575f4ba76bfda4aa476099d9452ce7a7a4a546/cmd/golangorg/testdata/release.txt)\nRelease History (https://tip.golang.org/doc/devel/release)\ngo.googlesource.com (https://go.googlesource.com/website/+/efdc4abaaa729022c9fd6aa4ca27461e175129bc/cmd/golangorg/testdata/release.txt)\nRelease History (https://GoLang.org/doc/devel/release)\nThe Go Blog (https://go.dev/blog/go1.2)\ntitle: Go 1.23 Release Notes template: false (https://go.googlesource.com/website/+/fb8010e07afaa90dd7c2e58cb68679b9fbb91f90/_content/doc/go1.23.md)\nAll releases (https://go.dev/dl)\ngo.googlesource.com (https://go.googlesource.com/website/+/refs/heads/master/_content/doc/devel/release.html)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.14.md)\ngo.googlesource.com (https://go.googlesource.com/go/+/go1.12/doc/devel/release.html)\nGo Programming Language x86 Version 1.25.6 (https://adaptiva.com/patch-library/1000000549_patch_for_go_programming_language_x86)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.17.md)\nThe Go Blog (https://go.dev/blog/go1.23)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.11.md)\nThe search didn't confirm the current latest Go release as of November 2026, so treat this as partial.\n\n- **Go 1.26.x appears to be the current line.** The official Release History page at go.dev references a Go 1.26.5 milestone on our issue tracker. A milestone usually tracks fixes for an upcoming or recent point release, so 1.26.5 is likely the newest or near-newest version, but the page snippet doesn't say whether it has shipped.\n- **Some cached mirrors are out of date.** A golang.google.cn copy of the same page lists Go 1.25.0 is a major release of Go. as its most recent major release, so it shouldn't be relied on for the current version.\n- **Release policy:** According to the same go.dev page, each major Go release is supported until there are two newer major releases.\n\nTo confirm the exact latest version and its release date, check go.dev/dl or go.dev/doc/devel/release directly.",
+  "id": "LfqNx8x-1",
+  "metadata": {
+   "acp": {
+    "title": "Search \"Go latest release version go.dev November 2026\"",
+    "kind": "fetch",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Release History (https://go.dev/doc/devel/release)\nRelease History (https://golang.google.cn/doc/devel/release)\ngo.googlesource.com (https://go.googlesource.com/website/+/HEAD/cmd/golangorg/testdata/release.txt)\ngo.googlesource.com (https://go.googlesource.com/website/+/2a575f4ba76bfda4aa476099d9452ce7a7a4a546/cmd/golangorg/testdata/release.txt)\nRelease History (https://tip.golang.org/doc/devel/release)\ngo.googlesource.com (https://go.googlesource.com/website/+/efdc4abaaa729022c9fd6aa4ca27461e175129bc/cmd/golangorg/testdata/release.txt)\nRelease History (https://GoLang.org/doc/devel/release)\nThe Go Blog (https://go.dev/blog/go1.2)\ntitle: Go 1.23 Release Notes template: false (https://go.googlesource.com/website/+/fb8010e07afaa90dd7c2e58cb68679b9fbb91f90/_content/doc/go1.23.md)\nAll releases (https://go.dev/dl)\ngo.googlesource.com (https://go.googlesource.com/website/+/refs/heads/master/_content/doc/devel/release.html)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.14.md)\ngo.googlesource.com (https://go.googlesource.com/go/+/go1.12/doc/devel/release.html)\nGo Programming Language x86 Version 1.25.6 (https://adaptiva.com/patch-library/1000000549_patch_for_go_programming_language_x86)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.17.md)\nThe Go Blog (https://go.dev/blog/go1.23)\ngo.googlesource.com (https://go.googlesource.com/website/+/master/_content/doc/go1.11.md)\nThe search didn't confirm the current latest Go release as of November 2026, so treat this as partial.\n\n- **Go 1.26.x appears to be the current line.** The official Release History page at go.dev references a Go 1.26.5 milestone on our issue tracker. A milestone usually tracks fixes for an upcoming or recent point release, so 1.26.5 is likely the newest or near-newest version, but the page snippet doesn't say whether it has shipped.\n- **Some cached mirrors are out of date.** A golang.google.cn copy of the same page lists Go 1.25.0 is a major release of Go. as its most recent major release, so it shouldn't be relied on for the current version.\n- **Release policy:** According to the same go.dev page, each major Go release is supported until there are two newer major releases.\n\nTo confirm the exact latest version and its release date, check go.dev/dl or go.dev/doc/devel/release directly.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "Web search results for query: \"Go latest release version go.dev November 2026\"\n\nLinks: [{\"title\":\"Release History\",\"url\":\"https://go.dev/doc/devel/release\"},{\"title\":\"Release History\",\"url\":\"https://golang.google.cn/doc/devel/release\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/HEAD/cmd/golangorg/testdata/release.txt\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/2a575f4ba76bfda4aa476099d9452ce7a7a4a546/cmd/golangorg/testdata/release.txt\"},{\"title\":\"Release History\",\"url\":\"https://tip.golang.org/doc/devel/release\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/efdc4abaaa729022c9fd6aa4ca27461e175129bc/cmd/golangorg/testdata/release.txt\"},{\"title\":\"Release History\",\"url\":\"https://GoLang.org/doc/devel/release\"},{\"title\":\"The Go Blog\",\"url\":\"https://go.dev/blog/go1.2\"},{\"title\":\"title: Go 1.23 Release Notes template: false\",\"url\":\"https://go.googlesource.com/website/+/fb8010e07afaa90dd7c2e58cb68679b9fbb91f90/_content/doc/go1.23.md\"},{\"title\":\"All releases\",\"url\":\"https://go.dev/dl\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/refs/heads/master/_content/doc/devel/release.html\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/master/_content/doc/go1.14.md\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/go/+/go1.12/doc/devel/release.html\"},{\"title\":\"Go Programming Language x86 Version 1.25.6\",\"url\":\"https://adaptiva.com/patch-library/1000000549_patch_for_go_programming_language_x86\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/master/_content/doc/go1.17.md\"},{\"title\":\"The Go Blog\",\"url\":\"https://go.dev/blog/go1.23\"},{\"title\":\"go.googlesource.com\",\"url\":\"https://go.googlesource.com/website/+/master/_content/doc/go1.11.md\"}]\n\nThe search didn't confirm the current latest Go release as of November 2026, so treat this as partial.\n\n- **Go 1.26.x appears to be the current line.** The official Release History page at go.dev references a Go 1.26.5 milestone on our issue tracker. A milestone usually tracks fixes for an upcoming or recent point release, so 1.26.5 is likely the newest or near-newest version, but the page snippet doesn't say whether it has shipped.\n- **Some cached mirrors are out of date.** A golang.google.cn copy of the same page lists Go 1.25.0 is a major release of Go. as its most recent major release, so it shouldn't be relied on for the current version.\n- **Release policy:** According to the same go.dev page, each major Go release is supported until there are two newer major releases.\n\nTo confirm the exact latest version and its release date, check go.dev/dl or go.dev/doc/devel/release directly.\n\n\nREMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks."
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_015GZN71xKSjPCzv61VQ2Vca"
+ },
+ {
+  "id": "toolu_01QKVeaLRvDRFhvztnm7LPHJ-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"url\":\"https://go.dev/dl/?mode=json\",\"prompt\":\"What is the latest stable Go version listed (first entry)? List the stable versions.\"}",
+     "name": "WebFetch"
+    },
+    "id": "toolu_01QKVeaLRvDRFhvztnm7LPHJ",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "content": {
+      "text": "What is the latest stable Go version listed (first entry)? List the stable versions.",
+      "type": "text"
+     },
+     "type": "content"
+    }
+   ],
+   "kind": "fetch",
+   "status": "pending",
+   "title": "Fetch https://go.dev/dl/?mode=json",
+   "toolCallId": "toolu_01QKVeaLRvDRFhvztnm7LPHJ"
+  },
+  "id": "tool-toolu_01QKVeaLRvDRFhvztnm7LPHJ",
+  "role": "activity"
+ },
+ {
+  "content": "```\nThe user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.\n```",
+  "error": "```\nThe user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.\n```",
+  "id": "LfqNx8x-2",
+  "metadata": {
+   "acp": {
+    "title": "Fetch https://go.dev/dl/?mode=json",
+    "kind": "fetch",
+    "status": "failed",
+    "content": [
+     {
+      "content": {
+       "text": "```\nThe user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.\n```",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01QKVeaLRvDRFhvztnm7LPHJ"
+ }
+]

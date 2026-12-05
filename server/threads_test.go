@@ -1,0 +1,138 @@
+package server_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	acp "github.com/coder/acp-go-sdk"
+
+	"github.com/Lakeshore-Labs/harness-ui/agent"
+	"github.com/Lakeshore-Labs/harness-ui/server"
+)
+
+// closingAgent makes session s1 and keeps which sessions were closed and deleted; it deletes
+// only when canDelete.
+type closingAgent struct {
+	acp.Agent // the rest: not called
+	canDelete bool
+	mu        sync.Mutex
+	closed    []acp.SessionId
+	deleted   []acp.SessionId
+}
+
+func (f *closingAgent) Initialize(context.Context, acp.InitializeRequest) (acp.InitializeResponse, error) {
+	caps := acp.SessionCapabilities{Close: &acp.SessionCloseCapabilities{}}
+	if f.canDelete {
+		caps.Delete = &acp.SessionDeleteCapabilities{}
+	}
+	return acp.InitializeResponse{ProtocolVersion: acp.ProtocolVersionNumber,
+		AgentCapabilities: acp.AgentCapabilities{SessionCapabilities: caps}}, nil
+}
+
+func (f *closingAgent) DeleteSession(_ context.Context, r acp.DeleteSessionRequest) (acp.DeleteSessionResponse, error) {
+	f.mu.Lock()
+	f.deleted = append(f.deleted, r.SessionId)
+	f.mu.Unlock()
+	return acp.DeleteSessionResponse{}, nil
+}
+
+func (*closingAgent) NewSession(context.Context, acp.NewSessionRequest) (acp.NewSessionResponse, error) {
+	return acp.NewSessionResponse{SessionId: "s1"}, nil
+}
+
+func (f *closingAgent) CloseSession(_ context.Context, r acp.CloseSessionRequest) (acp.CloseSessionResponse, error) {
+	f.mu.Lock()
+	f.closed = append(f.closed, r.SessionId)
+	f.mu.Unlock()
+	return acp.CloseSessionResponse{}, nil
+}
+
+// The host's Threads: GET /threads is its list; a new thread is recorded with it, and one it
+// refuses is deleted (closed, by an agent that can't delete) and the request fails.
+func TestThreads(t *testing.T) {
+	for _, canDelete := range []bool{true, false} {
+		testThreads(t, canDelete)
+	}
+}
+
+func testThreads(t *testing.T, canDelete bool) {
+	fake := &closingAgent{canDelete: canDelete}
+	clientIn, agentOut := io.Pipe()
+	agentIn, clientOut := io.Pipe()
+	acp.NewAgentSideConnection(fake, agentOut, agentIn)
+	a, err := agent.New(context.Background(), struct {
+		io.Reader
+		io.Writer
+	}{clientIn, clientOut}, agent.Options{Cwd: "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created, forgot []string
+	refuse, forgetFails := false, false
+	h := server.Handler(func(*http.Request) (*agent.Agent, error) { return a, nil }, server.Threads{
+		List: func(context.Context) ([]agent.Summary, error) {
+			return []agent.Summary{{ID: "mine", Title: "Mine"}}, nil
+		},
+		Created: func(_ context.Context, id string) error {
+			if refuse {
+				return errors.New("not recorded")
+			}
+			created = append(created, id)
+			return nil
+		},
+		Deleted: func(_ context.Context, id string) error {
+			forgot = append(forgot, id)
+			if forgetFails {
+				return errors.New("not forgotten")
+			}
+			return nil
+		},
+	})
+	do := func(method, path string) (int, string) {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader("{}")))
+		return w.Code, strings.TrimSpace(w.Body.String())
+	}
+
+	if code, body := do("GET", "/threads"); code != 200 || body != `[{"id":"mine","title":"Mine","running":false,"updatedAt":0}]` {
+		t.Errorf("GET /threads = %d %s, want the host's list", code, body)
+	}
+	if code, body := do("POST", "/threads"); code != 200 || body != `{"id":"s1"}` || strings.Join(created, ",") != "s1" {
+		t.Errorf("POST /threads = %d %s, recorded %v; want s1, recorded", code, body, created)
+	}
+	refuse = true
+	if code, _ := do("POST", "/threads"); code < 400 {
+		t.Errorf("POST /threads the host refused = %d, want an error", code)
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	gone := fake.closed
+	if canDelete {
+		gone = fake.deleted
+	}
+	if len(gone) != 1 || gone[0] != "s1" || canDelete && len(fake.closed) != 0 {
+		t.Errorf("delete %v: deleted %v, closed %v; want the refused thread gone", canDelete, fake.deleted, fake.closed)
+	}
+	fake.mu.Unlock()
+
+	// A deleted thread is forgotten by the host; one the agent can't delete is not. The host failing
+	// to forget it still answers success: the thread is gone.
+	for _, fails := range []bool{false, true} {
+		forgetFails, forgot = fails, nil
+		code, _ := do("DELETE", "/threads/s1")
+		want, wantForgot := http.StatusNoContent, "s1"
+		if !canDelete {
+			want, wantForgot = http.StatusNotImplemented, ""
+		}
+		if code != want || strings.Join(forgot, ",") != wantForgot {
+			t.Errorf("delete %v, forget fails %v: DELETE = %d, forgot %v; want %d, %q", canDelete, fails, code, forgot, want, wantForgot)
+		}
+	}
+	fake.mu.Lock()
+}

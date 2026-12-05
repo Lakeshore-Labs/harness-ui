@@ -1,0 +1,17 @@
+[
+ {
+  "content": "1",
+  "id": "r1-1",
+  "role": "assistant"
+ },
+ {
+  "content": "Change of plan: stop the list where you are and just say DONE STEERED.",
+  "id": "r1-2",
+  "role": "user"
+ },
+ {
+  "content": "DONE STEERED",
+  "id": "r1-3",
+  "role": "assistant"
+ }
+]

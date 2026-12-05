@@ -1,0 +1,15 @@
+{
+  "name": "harness-ui-dev",
+  "private": true,
+  "description": "Development only: the ACP adapters (and test MCP servers) the dev host, live demos and recordings run. A host installs its own.",
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.110.1",
+    "@agentclientprotocol/codex-acp": "^2.9.0",
+    "@earendil-works/pi-coding-agent": "^1.6.0",
+    "@modelcontextprotocol/server-basic-vanillajs": "^2.0.4",
+    "@modelcontextprotocol/server-budget-allocator": "^2.0.4",
+    "@modelcontextprotocol/server-debug": "^2.0.4",
+    "@modelcontextprotocol/server-everything": "^2.3.1",
+    "@openma/pi-acp": "^0.1.8"
+  }
+}

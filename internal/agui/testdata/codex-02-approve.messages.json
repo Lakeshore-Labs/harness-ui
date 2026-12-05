@@ -1,0 +1,77 @@
+[
+ {
+  "content": "I’ll run `mkdir codex-rec-approve` in the current workspace.",
+  "id": "qMBG8yl-1",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"mkdir codex-rec-approve\",\"cwd\":\"/home/user/project/workspace\"}",
+     "name": "mkdir codex-rec-approve"
+    },
+    "id": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "",
+   "terminal_exit": {
+    "exit_code": 0,
+    "signal": null,
+    "terminal_id": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f"
+   },
+   "terminal_info": {
+    "cwd": "/home/user/project/workspace",
+    "terminal_id": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f"
+   },
+   "title": "mkdir codex-rec-approve",
+   "toolCallId": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f"
+  },
+  "id": "terminal-exec-18e5e68e-2690-44ef-8769-a33837fe3a1f",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "in_progress",
+   "title": "mkdir codex-rec-approve",
+   "toolCallId": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f"
+  },
+  "id": "tool-exec-18e5e68e-2690-44ef-8769-a33837fe3a1f",
+  "role": "activity"
+ },
+ {
+  "content": "completed",
+  "id": "aUrLRwm-1",
+  "metadata": {
+   "acp": {
+    "title": "mkdir codex-rec-approve",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "exec-18e5e68e-2690-44ef-8769-a33837fe3a1f"
+ },
+ {
+  "content": "Done. Created `codex-rec-approve` in the current workspace.",
+  "id": "aUrLRwm-2",
+  "role": "assistant"
+ }
+]

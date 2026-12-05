@@ -1,0 +1,131 @@
+[
+ {
+  "id": "toolu_01LzJ1rkHFWJgXbHG4sS96n5-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"file_path\":\"/work/harness-ui/dev/workspace/notes/pi-check.txt\",\"content\":\"one\\ntwo\\n\"}",
+     "name": "Write"
+    },
+    "id": "toolu_01LzJ1rkHFWJgXbHG4sS96n5",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"replace_all\":false,\"file_path\":\"/work/harness-ui/dev/workspace/notes/pi-check.txt\",\"old_string\":\"two\",\"new_string\":\"three\"}",
+     "name": "Edit"
+    },
+    "id": "toolu_01GVUnS1T54CeFktm3Ah285C",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "newText": "one\ntwo\n",
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+     "type": "diff"
+    }
+   ],
+   "kind": "edit",
+   "locations": [
+    {
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+    }
+   ],
+   "status": "pending",
+   "title": "Write notes/pi-check.txt",
+   "toolCallId": "toolu_01LzJ1rkHFWJgXbHG4sS96n5"
+  },
+  "id": "tool-toolu_01LzJ1rkHFWJgXbHG4sS96n5",
+  "role": "activity"
+ },
+ {
+  "content": "File created successfully at: /work/harness-ui/dev/workspace/notes/pi-check.txt (file state is current in your context — no need to Read it back)",
+  "id": "HEo7Oa2-1",
+  "metadata": {
+   "acp": {
+    "title": "Write notes/pi-check.txt",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+     }
+    ],
+    "content": [
+     {
+      "newText": "one\ntwo\n",
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": "File created successfully at: /work/harness-ui/dev/workspace/notes/pi-check.txt (file state is current in your context — no need to Read it back)"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01LzJ1rkHFWJgXbHG4sS96n5"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "newText": "one\nthree",
+     "oldText": "one\ntwo",
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+     "type": "diff"
+    }
+   ],
+   "kind": "edit",
+   "locations": [
+    {
+     "line": 1,
+     "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+    }
+   ],
+   "status": "pending",
+   "title": "Edit notes/pi-check.txt",
+   "toolCallId": "toolu_01GVUnS1T54CeFktm3Ah285C"
+  },
+  "id": "tool-toolu_01GVUnS1T54CeFktm3Ah285C",
+  "role": "activity"
+ },
+ {
+  "content": "The file /work/harness-ui/dev/workspace/notes/pi-check.txt has been updated successfully. (file state is current in your context — no need to Read it back)",
+  "id": "HEo7Oa2-2",
+  "metadata": {
+   "acp": {
+    "title": "Edit notes/pi-check.txt",
+    "kind": "edit",
+    "status": "completed",
+    "locations": [
+     {
+      "line": 1,
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt"
+     }
+    ],
+    "content": [
+     {
+      "newText": "one\nthree",
+      "oldText": "one\ntwo",
+      "path": "/work/harness-ui/dev/workspace/notes/pi-check.txt",
+      "type": "diff"
+     }
+    ],
+    "rawOutput": "The file /work/harness-ui/dev/workspace/notes/pi-check.txt has been updated successfully. (file state is current in your context — no need to Read it back)"
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01GVUnS1T54CeFktm3Ah285C"
+ },
+ {
+  "content": "I created `notes/pi-check.txt` with the lines \"one\" and \"two\", then edited it to replace \"two\" with \"three\". The file now reads \"one\" and \"three\". I used only the Write and Edit tools, with no shell.",
+  "id": "HEo7Oa2-3",
+  "role": "assistant"
+ }
+]

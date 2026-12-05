@@ -1,0 +1,10 @@
+{
+    "agents": [
+        {
+            "config": "agent_configs/harness-ui-voice.json",
+            "id": "agent_4201m84c26q8e48s3qtetmybrgr9",
+            "branch_id": "agtbrch_4801m84c2p3dfemt6s63rzxeza6a",
+            "version_id": "agtvrsn_4201m8k2j9s8es4vkmj3p5f053r2"
+        }
+    ]
+}

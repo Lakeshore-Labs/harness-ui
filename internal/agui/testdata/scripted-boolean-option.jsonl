@@ -1,0 +1,12 @@
+{"runId":"r1","threadId":"sess-bool-1","type":"RUN_STARTED"}
+{"snapshot":{"configOptions":[{"currentValue":false,"description":"Answer faster, more briefly.","id":"fast","name":"Fast mode","type":"boolean"}],"sessionId":"sess-bool-1"},"type":"STATE_SNAPSHOT"}
+{"messageId":"r1-1","role":"assistant","type":"TEXT_MESSAGE_START"}
+{"delta":"Hello! How can I help you today?","messageId":"r1-1","type":"TEXT_MESSAGE_CONTENT"}
+{"messageId":"r1-1","type":"TEXT_MESSAGE_END"}
+{"outcome":{"type":"success"},"runId":"r1","threadId":"sess-bool-1","type":"RUN_FINISHED"}
+{"runId":"r2","threadId":"sess-bool-1","type":"RUN_STARTED"}
+{"snapshot":{"configOptions":[{"currentValue":true,"description":"Answer faster, more briefly.","id":"fast","name":"Fast mode","type":"boolean"}],"sessionId":"sess-bool-1"},"type":"STATE_SNAPSHOT"}
+{"messageId":"r2-1","role":"assistant","type":"TEXT_MESSAGE_START"}
+{"delta":"Hi!","messageId":"r2-1","type":"TEXT_MESSAGE_CONTENT"}
+{"messageId":"r2-1","type":"TEXT_MESSAGE_END"}
+{"outcome":{"type":"success"},"runId":"r2","threadId":"sess-bool-1","type":"RUN_FINISHED"}

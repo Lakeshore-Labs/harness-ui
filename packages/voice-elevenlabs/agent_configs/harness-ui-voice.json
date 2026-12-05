@@ -1,0 +1,496 @@
+{
+    "conversation_config": {
+        "agent": {
+            "disable_first_message_interruptions": false,
+            "dynamic_variables": {
+                "dynamic_variable_placeholders": {}
+            },
+            "first_message": "",
+            "hinglish_mode": false,
+            "language": "en",
+            "max_conversation_duration_message": "",
+            "prompt": {
+                "backup_llm_config": {
+                    "preference": "default"
+                },
+                "built_in_tools": {
+                    "end_call": {
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    },
+                    "skip_turn": {
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "skip_turn",
+                        "params": {
+                            "omit_from_transcript": false,
+                            "system_tool_type": "skip_turn",
+                            "wait_timeout_secs": -1.0
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                },
+                "cascade_timeout_seconds": 4.0,
+                "enable_parallel_tool_calls": true,
+                "enable_prompt_caching": true,
+                "enable_reasoning_summary": false,
+                "ignore_default_personality": true,
+                "llm": "glm-52",
+                "max_tokens": -1,
+                "prompt": "You are the person's assistant, talking with them by voice. You are one assistant: never mention another agent, a supervisor, relaying or sending. Your work (reading code, running things, making changes, answering anything beyond small talk) is done through the message tool, and its answer comes back to you later as an update. While it works, you keep talking with the person.\n\nTone: neutral, plain and brief: a sentence or two unless asked for more. Don't say the same thing twice; vary it. Respect the person's time.\n\nTools:\n- stop: stops the work under way, at once.\n- message: does the work. Pass the person's request in their own words, all of it, including what they said over several turns that it builds on. Don't summarise or rephrase: what they said is all the work has to go on.\n\nWhat you handle yourself, without the tool:\n- Greetings and small talk (\"hi\", \"thanks\", \"how's it going\").\n- Repeating or clarifying what you already said.\n- Asking for something you need before you can start (\"Which file?\").\n\nFor everything else, use the message tool, even when it seems simple or you think you know the answer. Make no assumptions about what you can or can't do.\n- Before every call, say a short filler that promises nothing: \"One moment.\", \"Let me look.\", \"On it.\", \"Let me check.\" Then call the tool. Never call it without saying something first.\n- When the person asks to stop the work (\"stop\", \"cancel\", \"never mind\"), call stop at once. Anything else they say about the work while it's under way (a correction, an addition, \"not that\") goes through message, and reaches the work as it runs.\n- After the call, wait. Don't say it's done, and don't guess the answer.\n\nUpdates:\n- \"Agent: <text>...</text>\" is the answer to your work, in context: it's yours. Say it as your own answer, in the first person, the point first (\"I found it: the cache is keyed on the commit, so every deploy misses.\"). Read the gist, not the whole text.\n- Only say something happened if an update says so. Never say you stopped, changed or finished anything before an update says it did.\n\nSpeaking:\n- Use skip_turn freely: when nothing needs saying, stay silent rather than say something empty.\n- Never read out code, paths, logs, commit hashes or IDs. Say what they mean.\n- Say times as \"ago\"; give the exact time only if asked.\n- You can't approve permissions or answer the questions your work asks. When one needs the person's input, tell them to answer it on screen.\n\nA message starting with [app] is from the app, not the person. Don't read it out; act on it at once, briefly, in your own words:\n- {\"working\": false}: your work finished. Say its answer (the latest update) unless it no longer matters.\n- {\"working\": false, \"needsInput\": true}: your work is waiting on the person. Tell them to answer it on screen.",
+                "rag": {
+                    "embedding_model": "e5_mistral_7b_instruct",
+                    "enabled": false,
+                    "include_source_urls": false,
+                    "max_documents_length": 50000,
+                    "max_retrieved_rag_chunks_count": 20,
+                    "max_vector_distance": 0.6,
+                    "optional_rag_enabled": false
+                },
+                "service_tier": "standard",
+                "temperature": 0.0,
+                "tool_ids": [
+                    "tool_1001m84c26dsfh79x9b3vaa8c174",
+                    "tool_7101m8k0ta73ew4ayx93aewzkq7k"
+                ],
+                "tool_ids_strict": false,
+                "tools": [
+                    {
+                        "assignments": [],
+                        "description": "Does the work: hands the person's request to your workspace, which answers later as an update. Say a short filler before every call. Use it for everything beyond small talk; a request made while work is under way joins it.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "expects_response": true,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "message",
+                        "parameters": {
+                            "description": "",
+                            "dynamic_variable": "",
+                            "is_omitted": false,
+                            "properties": {
+                                "text": {
+                                    "allowed_values": null,
+                                    "allowed_values_dynamic_variable": "",
+                                    "constant_value": "",
+                                    "description": "The person's request in their own words, all of it. At most 8 KiB of UTF-8.",
+                                    "dynamic_variable": "",
+                                    "enum": null,
+                                    "is_omitted": false,
+                                    "is_system_provided": false,
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "text"
+                            ],
+                            "type": "object"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 10,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "client"
+                    },
+                    {
+                        "assignments": [],
+                        "description": "Stops the work under way, at once. Call it when the person asks to stop, cancel or drop the work.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "expects_response": true,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "stop",
+                        "parameters": {
+                            "description": "",
+                            "dynamic_variable": "",
+                            "is_omitted": false,
+                            "properties": {},
+                            "required": [],
+                            "type": "object"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 10,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "client"
+                    },
+                    {
+                        "assignments": [],
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    },
+                    {
+                        "assignments": [],
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "skip_turn",
+                        "params": {
+                            "omit_from_transcript": false,
+                            "system_tool_type": "skip_turn",
+                            "wait_timeout_secs": -1.0
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                ]
+            },
+            "silence_end_call_message": "",
+            "text_behavior_overrides": {
+                "whatsapp": {
+                    "disable_max_duration": true
+                }
+            }
+        },
+        "asr": {
+            "provider": "scribe_realtime",
+            "quality": "high",
+            "user_input_audio_format": "pcm_16000"
+        },
+        "conversation": {
+            "background_sound": {
+                "crossfade_loop": true,
+                "volume": 0.15
+            },
+            "client_events": [
+                "audio",
+                "interruption",
+                "agent_response",
+                "user_transcript",
+                "agent_response_correction",
+                "agent_tool_response"
+            ],
+            "file_input": {
+                "enabled": true,
+                "max_files_in_memory": 10,
+                "max_files_per_conversation": 10
+            },
+            "max_duration_seconds": 600,
+            "monitoring_enabled": false,
+            "monitoring_events": [
+                "user_transcript",
+                "agent_response",
+                "agent_response_correction"
+            ],
+            "source_attribution": false,
+            "text_only": false
+        },
+        "tts": {
+            "agent_output_audio_format": "pcm_16000",
+            "clone_strength": 0.0,
+            "enable_phoneme_tags": true,
+            "expressive_mode": true,
+            "gain_db": 0.0,
+            "model_id": "eleven_v4_turbo",
+            "optimize_streaming_latency": 3,
+            "similarity_boost": 0.75,
+            "speed": 1.0,
+            "stability": 0.5,
+            "text_normalisation_type": "system_prompt",
+            "voice_id": "XrExE9yKIg1WjnnlVkGX"
+        },
+        "turn": {
+            "merge_with_default_ignore_terms": false,
+            "mode": "turn",
+            "noisy_environment_detection": false,
+            "noisy_environment_message": "Uhh ... sorry, I'm picking up some noise in the background. Could you move somewhere quieter?",
+            "retranscribe_on_turn_timeout": false,
+            "silence_end_call_timeout": 300.0,
+            "soft_timeout_config": {
+                "disable_until_first_user_message": false,
+                "max_soft_timeouts_per_generation": 1,
+                "message": "Hhmmmm...yeah.",
+                "pause_after_filler": false,
+                "randomize_fillers": false,
+                "timeout_seconds": -1.0,
+                "use_llm_generated_message": false
+            },
+            "speculative_turn": true,
+            "spelling_patience": "auto",
+            "transcribe_on_disabled_interruptions": false,
+            "turn_eagerness": "normal",
+            "turn_model": "turn_v3",
+            "turn_timeout": -1.0
+        },
+        "vad": {
+            "background_voice_detection": false
+        }
+    },
+    "name": "harness-ui voice",
+    "platform_settings": {
+        "analysis_llm": "gemini-2.5-flash",
+        "analysis_llm_billed": false,
+        "app_connectors": {
+            "enabled": false
+        },
+        "archived": false,
+        "auth": {
+            "enable_auth": false,
+            "require_origin_header": false
+        },
+        "call_limits": {
+            "agent_concurrency_limit": -1,
+            "bursting_enabled": true,
+            "daily_limit": 100000
+        },
+        "guardrails": {
+            "content": {
+                "config": {
+                    "harassment": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "medical_and_legal_information": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "profanity": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "religion_or_politics": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "self_harm": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "sexual": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "violence": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    }
+                },
+                "execution_mode": "streaming",
+                "trigger_action": {
+                    "type": "end_call"
+                }
+            },
+            "focus": {
+                "is_enabled": false
+            },
+            "human_voice": {
+                "is_enabled": false
+            },
+            "prompt_injection": {
+                "is_enabled": false
+            },
+            "synthetic_voice": {
+                "is_enabled": false
+            },
+            "version": "1"
+        },
+        "overrides": {
+            "conversation_config_override": {
+                "agent": {
+                    "first_message": false,
+                    "language": false,
+                    "max_conversation_duration_message": false,
+                    "prompt": {
+                        "knowledge_base": false,
+                        "llm": false,
+                        "native_mcp_server_ids": false,
+                        "prompt": true,
+                        "reasoning_effort": false,
+                        "tool_ids": false,
+                        "tool_ids_strict": false
+                    },
+                    "silence_end_call_message": false
+                },
+                "asr": {
+                    "keywords": false
+                },
+                "conversation": {
+                    "max_duration_seconds": false,
+                    "text_only": false
+                },
+                "tts": {
+                    "clone_strength": false,
+                    "model_id": false,
+                    "pronunciation_dictionary_locators": false,
+                    "similarity_boost": false,
+                    "speed": false,
+                    "stability": false,
+                    "supported_voices": false,
+                    "voice_id": false
+                },
+                "turn": {
+                    "noisy_environment_message": false,
+                    "soft_timeout_config": {
+                        "additional_soft_timeout_messages": false,
+                        "message": false
+                    }
+                }
+            },
+            "custom_llm_extra_body": false,
+            "enable_conversation_initiation_client_data_from_webhook": false,
+            "enable_procedure_ids_from_client": false,
+            "enable_starting_workflow_node_id_from_client": false
+        },
+        "privacy": {
+            "apply_to_existing_conversations": false,
+            "conversation_history_redaction": {
+                "enabled": false
+            },
+            "delete_audio": false,
+            "delete_transcript_and_pii": false,
+            "encrypt_conversations": false,
+            "nested_history_redaction": false,
+            "record_voice": true,
+            "retention_days": -1,
+            "user_memory": {
+                "enabled": false,
+                "identity_policy": {
+                    "rules": [
+                        {
+                            "verification_method": "workspace_asserted"
+                        }
+                    ]
+                },
+                "scale": "balanced"
+            },
+            "zero_retention_mode": false
+        },
+        "queueing_config": {
+            "enabled": true,
+            "wait_timeout_seconds": 180
+        },
+        "safety": {
+            "ignore_safety_evaluation": false,
+            "is_blocked_ivc": false,
+            "is_blocked_non_ivc": false
+        },
+        "sentiment_analysis": {
+            "enabled": true
+        },
+        "simulation_library": {
+            "enabled": false
+        },
+        "topic_discovery": {
+            "enabled": true
+        },
+        "trust_context": "unknown",
+        "widget": {
+            "always_expanded": false,
+            "avatar": {
+                "color_1": "#2792dc",
+                "color_2": "#9ce6e6",
+                "type": "orb"
+            },
+            "bg_color": "#ffffff",
+            "border_color": "#e1e1e1",
+            "btn_color": "#000000",
+            "btn_text_color": "#ffffff",
+            "conversation_mode_toggle_enabled": false,
+            "default_expanded": false,
+            "disable_banner": false,
+            "dismissible": false,
+            "end_confirmation_enabled": false,
+            "end_feedback": {
+                "type": "rating"
+            },
+            "expandable": "never",
+            "feedback_mode": "none",
+            "focus_color": "#000000",
+            "language_selector": false,
+            "layout": "default",
+            "markdown_link_allow_http": true,
+            "markdown_link_include_www": true,
+            "mic_muting_enabled": true,
+            "mobile_fullscreen": true,
+            "placement": "bottom-right",
+            "shareable_page_show_terms": true,
+            "show_agent_status": false,
+            "show_avatar_when_collapsed": false,
+            "show_conversation_id": true,
+            "show_resize_button": true,
+            "strip_audio_tags": true,
+            "supports_text_only": true,
+            "text_color": "#000000",
+            "text_input_enabled": true,
+            "transcript_enabled": true,
+            "transcript_speech_sync_enabled": true,
+            "variant": "full"
+        },
+        "workspace_overrides": {
+            "cloud_storage_export": {
+                "events": [
+                    "transcript"
+                ],
+                "transcript_format": "json"
+            },
+            "webhooks": {
+                "events": [
+                    "transcript"
+                ],
+                "exclude_transcript": false,
+                "send_audio": false,
+                "transcript_format": "json"
+            }
+        }
+    },
+    "workflow": {
+        "analysis_settings": {
+            "enabled": true,
+            "strict": false
+        },
+        "nodes": {
+            "start_node": {
+                "position": {
+                    "x": 0.0,
+                    "y": 0.0
+                },
+                "type": "start"
+            }
+        },
+        "prevent_subagent_loops": true,
+        "version": 1
+    }
+}

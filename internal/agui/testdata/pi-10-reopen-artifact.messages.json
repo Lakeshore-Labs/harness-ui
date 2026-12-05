@@ -1,0 +1,200 @@
+[
+ {
+  "content": "Write a short document called Notes as an artifact.",
+  "id": "history-1",
+  "role": "user"
+ },
+ {
+  "id": "call_1_tool_search-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"artifact\"}",
+     "name": "tool_search"
+    },
+    "id": "call_1_tool_search",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"title\":\"Notes\",\"type\":\"document\",\"content\":\"# Notes\\n\\nA short document.\"}",
+     "name": "artifact"
+    },
+    "id": "call_1_mcp__web__artifact",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "tool_search",
+   "toolCallId": "call_1_tool_search"
+  },
+  "id": "tool-call_1_tool_search",
+  "role": "activity"
+ },
+ {
+  "content": "Loaded 1 tool. They are available from your next call:\n- mcp__web__artifact: Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content.",
+  "id": "history-2",
+  "metadata": {
+   "acp": {
+    "title": "tool_search",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Loaded 1 tool. They are available from your next call:\n- mcp__web__artifact: Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Loaded 1 tool. They are available from your next call:\n- mcp__web__artifact: Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content."
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_1_tool_search"
+ },
+ {
+  "content": "{\"success\":true}",
+  "id": "history-3",
+  "metadata": {
+   "acp": {
+    "title": "artifact",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "{\"success\":true}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "{\"success\":true}"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_1_mcp__web__artifact"
+ },
+ {
+  "content": "Done.",
+  "id": "history-4",
+  "role": "assistant"
+ },
+ {
+  "content": "Edit that artifact so it becomes an html page.",
+  "id": "history-5",
+  "role": "user"
+ },
+ {
+  "id": "call_2_tool_search-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"update_artifact\"}",
+     "name": "tool_search"
+    },
+    "id": "call_2_tool_search",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"id\":\"call_1_mcp__web__artifact\",\"title\":\"Notes page\",\"type\":\"html\",\"content\":\"\u003c!doctype html\u003e\u003ch1\u003eNotes\u003c/h1\u003e\u003cp\u003eA short document.\u003c/p\u003e\"}",
+     "name": "update_artifact"
+    },
+    "id": "call_2_mcp__web__update_artifact",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "tool_search",
+   "toolCallId": "call_2_tool_search"
+  },
+  "id": "tool-call_2_tool_search",
+  "role": "activity"
+ },
+ {
+  "content": "Loaded 3 tools. They are available from your next call:\n- mcp__web__update_artifact: Update the state of interactable component \"artifact\". Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content. Pass the id of the instance to update — instance ids and current state appear in the conversation as state snapshots. Only include the fields you want to change; omitted fields keep their current values. A nested object replaces the existing one, so send it complete.\n- mcp__web__read_me: Returns the rules for writing widgets plus guidance for the requested modules. Call it silently before your first `show_widget` call, and again when you need a module whose guidance you do not have yet. Do not mention this call to the user.\n- mcp__web__render_spec: Shows declarative UI built from the host's components, streaming it as you write. Follow the spec guidance in the system prompt; only when it has none, load the `spec` module with read_me, if read_me offers one. Pass `patches` (JSONL patch operations, one per line) or a complete `spec`. Patches on a title you already rendered apply to that spec, so fix or update it with small patches. The result lists validation issues to fix.",
+  "id": "history-6",
+  "metadata": {
+   "acp": {
+    "title": "tool_search",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Loaded 3 tools. They are available from your next call:\n- mcp__web__update_artifact: Update the state of interactable component \"artifact\". Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content. Pass the id of the instance to update — instance ids and current state appear in the conversation as state snapshots. Only include the fields you want to change; omitted fields keep their current values. A nested object replaces the existing one, so send it complete.\n- mcp__web__read_me: Returns the rules for writing widgets plus guidance for the requested modules. Call it silently before your first `show_widget` call, and again when you need a module whose guidance you do not have yet. Do not mention this call to the user.\n- mcp__web__render_spec: Shows declarative UI built from the host's components, streaming it as you write. Follow the spec guidance in the system prompt; only when it has none, load the `spec` module with read_me, if read_me offers one. Pass `patches` (JSONL patch operations, one per line) or a complete `spec`. Patches on a title you already rendered apply to that spec, so fix or update it with small patches. The result lists validation issues to fix.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "Loaded 3 tools. They are available from your next call:\n- mcp__web__update_artifact: Update the state of interactable component \"artifact\". Create an artifact when the user asks for something to keep, reuse or look at on its own: a document, a piece of code, a web page or interface, an image, a diagram. Give it a short title, its type and its whole content. Pass the id of the instance to update — instance ids and current state appear in the conversation as state snapshots. Only include the fields you want to change; omitted fields keep their current values. A nested object replaces the existing one, so send it complete.\n- mcp__web__read_me: Returns the rules for writing widgets plus guidance for the requested modules. Call it silently before your first `show_widget` call, and again when you need a module whose guidance you do not have yet. Do not mention this call to the user.\n- mcp__web__render_spec: Shows declarative UI built from the host's components, streaming it as you write. Follow the spec guidance in the system prompt; only when it has none, load the `spec` module with read_me, if read_me offers one. Pass `patches` (JSONL patch operations, one per line) or a complete `spec`. Patches on a title you already rendered apply to that spec, so fix or update it with small patches. The result lists validation issues to fix."
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_2_tool_search"
+ },
+ {
+  "content": "{\"success\":true,\"id\":\"call_1_mcp__web__artifact\"}",
+  "id": "history-7",
+  "metadata": {
+   "acp": {
+    "title": "update_artifact",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "{\"success\":true,\"id\":\"call_1_mcp__web__artifact\"}",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "text",
+      "text": "{\"success\":true,\"id\":\"call_1_mcp__web__artifact\"}"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "call_2_mcp__web__update_artifact"
+ },
+ {
+  "content": "Done.",
+  "id": "history-8",
+  "role": "assistant"
+ }
+]

@@ -1,0 +1,76 @@
+[
+ {
+  "id": "toolu_0115geE5PmvktnbC4aJ38JrU-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"ls /does-not-exist\",\"description\":\"List a nonexistent directory\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_0115geE5PmvktnbC4aJ38JrU",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "Exit code 1\nls: /does-not-exist: No such file or directory",
+   "terminal_exit": {
+    "exit_code": 1,
+    "signal": null,
+    "terminal_id": "toolu_0115geE5PmvktnbC4aJ38JrU"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_0115geE5PmvktnbC4aJ38JrU"
+   },
+   "title": "ls /does-not-exist",
+   "toolCallId": "toolu_0115geE5PmvktnbC4aJ38JrU"
+  },
+  "id": "terminal-toolu_0115geE5PmvktnbC4aJ38JrU",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_0115geE5PmvktnbC4aJ38JrU",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "ls /does-not-exist",
+   "toolCallId": "toolu_0115geE5PmvktnbC4aJ38JrU"
+  },
+  "id": "tool-toolu_0115geE5PmvktnbC4aJ38JrU",
+  "role": "activity"
+ },
+ {
+  "content": "failed",
+  "error": "failed",
+  "id": "LBzq14C-1",
+  "metadata": {
+   "acp": {
+    "title": "ls /does-not-exist",
+    "kind": "execute",
+    "status": "failed",
+    "content": [
+     {
+      "terminalId": "toolu_0115geE5PmvktnbC4aJ38JrU",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_0115geE5PmvktnbC4aJ38JrU"
+ },
+ {
+  "content": "The command failed with exit code 1 because `/does-not-exist` doesn't exist (`ls: /does-not-exist: No such file or directory`).",
+  "id": "LBzq14C-2",
+  "role": "assistant"
+ }
+]

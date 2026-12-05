@@ -1,0 +1,2 @@
+{"t":1,"id":1,"dir":"req","method":"POST","path":"/threads/thread-1/runs","body":"{\"threadId\": \"thread-1\", \"runId\": \"run-1\", \"messages\": [{\"id\": \"u1\", \"role\": \"user\", \"content\": \"Delete a.txt\"}], \"tools\": [], \"context\": [], \"state\": {}}"}
+{"t":2,"id":2,"dir":"req","method":"POST","path":"/threads/thread-1/runs","body":"{\"threadId\": \"thread-1\", \"runId\": \"run-2\", \"messages\": [], \"tools\": [], \"context\": [], \"state\": {}, \"resume\": [{\"interruptId\": \"int-abc123\", \"status\": \"resolved\", \"payload\": {\"approved\": true}}]}"}

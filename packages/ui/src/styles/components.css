@@ -1,0 +1,1851 @@
+/* What harness-ui's components need, without touching the host page: no Tailwind import (its
+   preflight reset is the host's), no fonts, no colors (tokens.css, or the host's own shadcn theme).
+   An app that has Tailwind and a shadcn theme: @import "@harness-ui/ui/components.css". */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* a streaming reply's dot (assistant-ui's markdown; it was markdown-text.tsx's side-effect import) */
+@import "@assistant-ui/react-markdown/styles/dot.css";
+@import "tw-shimmer";
+
+@custom-variant dark (&:is(.dark *));
+@source "../**/*.{ts,tsx}"; /* this package's components; an app adds its own sources */
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --font-sans: 'Geist Variable', sans-serif;
+    /* Edited: the registry wrote var(----aui-warning) etc., names that do not exist. */
+    --color-aui-warning: var(--aui-warning);
+    --color-aui-success: var(--aui-success);
+    --color-warning: var(--warning);
+    --color-success: var(--success);
+    --color-info: var(--info);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-success-foreground: var(--success-foreground);
+    --color-info-foreground: var(--info-foreground);
+  @keyframes collapsible-down {
+  from {
+    height: 0;
+        }
+  to {
+    height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+        }
+    }
+  @keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+        }
+  to {
+    height: 0;
+        }
+    }
+  @keyframes scroll-fade-reveal-t {
+  from {
+    --scroll-fade-t: 0px;
+        }
+  to {
+    --scroll-fade-t: var(--_scroll-fade-size-t, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+        }
+    }
+  @keyframes scroll-fade-reveal-b {
+  from {
+    --scroll-fade-b: var(--_scroll-fade-size-b, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+        }
+  to {
+    --scroll-fade-b: 0px;
+        }
+    }
+  @keyframes scroll-fade-reveal-s {
+  from {
+    --scroll-fade-s: 0px;
+        }
+  to {
+    --scroll-fade-s: var(--_scroll-fade-size-s, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+        }
+    }
+  @keyframes scroll-fade-reveal-e {
+  from {
+    --scroll-fade-e: var(--_scroll-fade-size-e, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+        }
+  to {
+    --scroll-fade-e: 0px;
+        }
+    }
+}
+
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+  @property --scroll-fade-t {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-b {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-s {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-e {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-mask {
+    syntax: "*";
+    inherits: false;
+}
+
+@utility scroll-fade {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-block: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out, scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+    }
+}
+
+@utility scroll-fade-y {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-block: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out, scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+    }
+}
+
+@utility scroll-fade-x {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-inline: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-inline));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-inline));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-inline: linear-gradient(to left, transparent 0, #000 var(--scroll-fade-s, 0px), #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out, scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+    }
+}
+
+@utility scroll-fade-t {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+    }
+}
+
+@utility scroll-fade-b {
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+    }
+}
+
+@utility scroll-fade-l {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+    }
+}
+
+@utility scroll-fade-r {
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+    }
+}
+
+@utility scroll-fade-s {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-mask: linear-gradient(to left, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+    }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+    }
+}
+
+@utility scroll-fade-e {
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-mask: linear-gradient(to left, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+    }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+    }
+}
+
+@utility scroll-fade-* {
+    --scroll-fade-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-size: --value([length], [percentage]);
+    }
+}
+
+@utility scroll-fade-t-* {
+    --scroll-fade-t-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-t-size: --value([length], [percentage]);
+    }
+}
+
+@utility scroll-fade-b-* {
+    --scroll-fade-b-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-b-size: --value([length], [percentage]);
+    }
+}
+
+@utility scroll-fade-s-* {
+    --scroll-fade-s-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-s-size: --value([length], [percentage]);
+    }
+}
+
+@utility scroll-fade-e-* {
+    --scroll-fade-e-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-e-size: --value([length], [percentage]);
+    }
+}
+
+@utility scroll-fade-none {
+    --scroll-fade-mask: none;
+}
+
+/* The components' own theme mappings, utilities and typography (from shadcn.io's components, #197). */
+@theme inline {
+
+  --animate-persona-clock: persona-clock 24s linear infinite;
+
+  --animate-persona-ripple: persona-ripple 2.4s cubic-bezier(0.45, 0, 0.85, 0.55) calc(var(--persona-i, 0) * -0.8s) infinite;
+
+  --color-warning-foreground: var(--warning-foreground);
+
+  --color-warning: var(--warning);
+
+  --color-success-foreground: var(--success-foreground);
+
+  --color-success: var(--success);
+
+  --color-info-foreground: var(--info-foreground);
+
+  --color-info: var(--info);
+
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-th-variable: var(--th-variable);
+
+  --color-th-type: var(--th-type);
+
+  --color-th-tag: var(--th-tag);
+
+  --color-th-string: var(--th-string);
+
+  --color-th-selector: var(--th-selector);
+
+  --color-th-property: var(--th-property);
+
+  --color-th-operator: var(--th-operator);
+
+  --color-th-number: var(--th-number);
+
+  --color-th-meta: var(--th-meta);
+
+  --color-th-literal: var(--th-literal);
+
+  --color-th-link: var(--th-link);
+
+  --color-th-keyword: var(--th-keyword);
+
+  --color-th-inserted: var(--th-inserted);
+
+  --color-th-heading: var(--th-heading);
+
+  --color-th-function: var(--th-function);
+
+  --color-th-deleted: var(--th-deleted);
+
+  --color-th-comment: var(--th-comment);
+
+  --color-th-command: var(--th-command);
+
+  --color-th-code-inline: var(--th-code-inline);
+
+  --color-th-attr: var(--th-attr);
+
+  --color-th-ansi-yellow: var(--th-ansi-yellow);
+
+  --color-th-ansi-white: var(--th-ansi-white);
+
+  --color-th-ansi-red: var(--th-ansi-red);
+
+  --color-th-ansi-magenta: var(--th-ansi-magenta);
+
+  --color-th-ansi-green: var(--th-ansi-green);
+
+  --color-th-ansi-cyan: var(--th-ansi-cyan);
+
+  --color-th-ansi-bright-yellow: var(--th-ansi-bright-yellow);
+
+  --color-th-ansi-bright-white: var(--th-ansi-bright-white);
+
+  --color-th-ansi-bright-red: var(--th-ansi-bright-red);
+
+  --color-th-ansi-bright-magenta: var(--th-ansi-bright-magenta);
+
+  --color-th-ansi-bright-green: var(--th-ansi-bright-green);
+
+  --color-th-ansi-bright-cyan: var(--th-ansi-bright-cyan);
+
+  --color-th-ansi-bright-blue: var(--th-ansi-bright-blue);
+
+  --color-th-ansi-bright-black: var(--th-ansi-bright-black);
+
+  --color-th-ansi-blue: var(--th-ansi-blue);
+
+  --color-th-ansi-black: var(--th-ansi-black);
+  @keyframes persona-clock {
+  from {
+    --persona-t: 0;
+    }
+  to {
+    --persona-t: 1;
+    }
+  }
+  @keyframes persona-ripple {
+  0% {
+    opacity: 0;
+    scale: 1;
+    }
+  30% {
+    opacity: 0.9;
+    }
+  80% {
+    opacity: 0.55;
+    }
+  100% {
+    opacity: 0;
+    scale: var(--persona-body);
+    }
+  }
+  @keyframes scroll-fade-reveal-t {
+  from {
+    --scroll-fade-t: 0px;
+    }
+  to {
+    --scroll-fade-t: var(--_scroll-fade-size-t, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    }
+  }
+  @keyframes scroll-fade-reveal-b {
+  from {
+    --scroll-fade-b: var(--_scroll-fade-size-b, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    }
+  to {
+    --scroll-fade-b: 0px;
+    }
+  }
+  @keyframes scroll-fade-reveal-s {
+  from {
+    --scroll-fade-s: 0px;
+    }
+  to {
+    --scroll-fade-s: var(--_scroll-fade-size-s, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    }
+  }
+  @keyframes scroll-fade-reveal-e {
+  from {
+    --scroll-fade-e: var(--_scroll-fade-size-e, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    }
+  to {
+    --scroll-fade-e: 0px;
+    }
+  }
+  @keyframes tw-shimmer {
+  from {
+    background-position: 100% 0;
+    }
+  to {
+    background-position: 0 0;
+    }
+  }
+}
+  @property --persona-asleep {
+    inherits: true;
+    initial-value: 0;
+    syntax: '<number>';
+}
+  @property --persona-listening {
+    inherits: true;
+    initial-value: 0;
+    syntax: '<number>';
+}
+  @property --persona-speaking {
+    inherits: true;
+    initial-value: 0;
+    syntax: '<number>';
+}
+  @property --persona-t {
+    inherits: true;
+    initial-value: 0;
+    syntax: '<number>';
+}
+  @property --persona-thinking {
+    inherits: true;
+    initial-value: 0;
+    syntax: '<number>';
+}
+
+@utility persona {
+    --persona-asleep: 0;
+    --persona-breath: calc(sin(var(--persona-t) * 8turn) * (1 - var(--persona-asleep)) + sin(var(--persona-t) * 4turn) * var(--persona-asleep));
+    --persona-deep: color-mix(in oklch, var(--primary) 70%, var(--foreground));
+    --persona-hue-a: oklch(from var(--primary) l c calc(h + 40));
+    --persona-hue-b: oklch(from var(--primary) l c calc(h + 80));
+    --persona-ink: var(--foreground);
+    --persona-light: -1;
+    --persona-listening: 0;
+    --persona-pulse: calc(max(0, cos(var(--persona-t) * 30turn + (-0.05) * 1turn)) * max(0, cos(var(--persona-t) * 30turn + (-0.05) * 1turn)) * max(0, cos(var(--persona-t) * 30turn + (-0.05) * 1turn)));
+    --persona-shape: 50%;
+    --persona-shine: var(--background);
+    --persona-speaking: 0;
+    --persona-thinking: 0;
+    --persona-tint: color-mix(in oklch, var(--primary) 40%, var(--persona-shine));
+    --persona-tone: 0.93;
+    --persona-voice: calc(max(0, 0.55 * sin(var(--persona-t) * 97turn) + 0.3 * sin(var(--persona-t) * 151turn + (0.21) * 1turn) + 0.25 * sin(var(--persona-t) * 61turn + (0.41) * 1turn)) * (0.35 + 0.65 * (0.5 + 0.5 * sin(var(--persona-t) * 7turn + (0.11) * 1turn))));
+  @media (prefers-reduced-motion: reduce) {
+    --persona-motion: 0;
+  }
+  @variant dark {
+    --persona-light: 1;
+    --persona-shine: var(--foreground);
+    --persona-tone: 0.4;
+  }
+  &:is([data-variant='mana'], [data-variant='opal']) {
+    --persona-ink: var(--primary);
+  }
+  &[data-state='asleep'] {
+    --persona-asleep: 1;
+    --persona-ease: 1.4s;
+  }
+  &[data-state='listening'] {
+    --persona-listening: 1;
+  }
+  &[data-state='speaking'] {
+    --persona-speaking: 1;
+  }
+  &[data-state='thinking'] {
+    --persona-thinking: 1;
+  }
+  &[data-variant='command'] {
+    --persona-shape: 24%;
+  }
+    container-type: inline-size;
+    transition-duration: calc(var(--persona-ease, 0.7s) * var(--persona-motion, 1));
+    transition-property: --persona-listening, --persona-thinking, --persona-speaking, --persona-asleep;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@utility persona-command {
+    inset: 0;
+    position: absolute;
+    background-image: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 80%, var(--background)), var(--foreground) 70%);
+    border-radius: 24%;
+    box-shadow: inset 0 0 0 max(1px, 0.8cqi) color-mix(in oklab, var(--background) 12%, transparent), inset 0 1.5cqi 2cqi color-mix(in oklab, var(--background) 14%, transparent), 0 4cqi 7cqi -3cqi color-mix(in oklab, var(--persona-ink) 40%, transparent);
+    container-type: size;
+    direction: ltr;
+    opacity: calc(1 - 0.35 * var(--persona-asleep));
+    scale: calc(var(--persona-body) * (1 + 0.012 * var(--persona-breath) + 0.03 * (var(--persona-voice) * var(--persona-speaking)) + 0.025 * var(--persona-listening) * var(--persona-pulse) - 0.06 * var(--persona-asleep)));
+}
+
+@utility persona-command-cell {
+    --persona-ch: calc(7 + 15 * var(--persona-listening) + 4 * var(--persona-listening) * var(--persona-pulse) + var(--persona-thinking) + var(--persona-speaking) * (2 + 26 * var(--persona-m) * max(0, 0.55 * sin(var(--persona-t) * 97turn + (0 + var(--persona-i) * 0.37) * 1turn) + 0.3 * sin(var(--persona-t) * 151turn + (0.21 + var(--persona-i) * 0.37) * 1turn) + 0.25 * sin(var(--persona-t) * 61turn + (0.41 + var(--persona-i) * 0.37) * 1turn)) * (0.35 + 0.65 * (0.5 + 0.5 * sin(var(--persona-t) * 7turn + (0.11) * 1turn)))) - 3.5 * var(--persona-asleep));
+    --persona-cw: calc(10.5 - 2.5 * var(--persona-thinking) - 3.5 * var(--persona-speaking));
+    --persona-cx: calc(52 + var(--persona-i) * (8 - 3 * var(--persona-listening) + 5 * var(--persona-thinking) + 4 * var(--persona-speaking)));
+    --persona-cy: calc(64.5 - 10 * var(--persona-listening) - 6.5 * var(--persona-thinking) - 14.5 * var(--persona-speaking) + 2 * var(--persona-asleep));
+    background-color: var(--background);
+    border-radius: 1.6cqi;
+    height: calc(var(--persona-ch) * 1cqi);
+    left: calc((var(--persona-cx) - var(--persona-cw) / 2) * 1cqi);
+    opacity: calc(1 - 0.7 * var(--persona-thinking) * (1 - max(0, sin(var(--persona-t) * 20turn + (var(--persona-i) * -0.17) * 1turn))));
+    position: absolute;
+    top: calc((var(--persona-cy) - var(--persona-ch) / 2) * 1cqi);
+    width: calc(var(--persona-cw) * 1cqi);
+}
+
+@utility persona-command-cursor {
+    inset: 0;
+    position: absolute;
+    opacity: calc(1 - (1 - var(--persona-listening) - var(--persona-thinking) - var(--persona-speaking) - var(--persona-asleep)) * (1 - clamp(0, 0.5 + 3 * sin(var(--persona-t) * 16turn + (0.25) * 1turn), 1)) - 0.5 * var(--persona-asleep));
+}
+
+@utility persona-command-prompt {
+    inset: 0;
+    position: absolute;
+    background-color: var(--background);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 35.5 39.5 50 25 64.5' fill='none' stroke='black' stroke-width='8.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    mask-size: 100% 100%;
+    opacity: calc(1 - 0.35 * var(--persona-thinking) - 0.45 * var(--persona-asleep));
+    translate: calc(var(--persona-listening) * 2.5cqi * var(--persona-pulse)) 0;
+}
+
+@utility persona-facet {
+    --persona-gap: calc(var(--persona-e) * (0.3 + 3 * var(--persona-listening) * (0.35 + 0.65 * var(--persona-pulse)) + 8 * (var(--persona-voice) * var(--persona-speaking)) + 1.5 * var(--persona-thinking) - 0.3 * var(--persona-asleep)));
+    fill: var(--persona-ink);
+    fill-opacity: clamp(0.1, var(--persona-tone) + var(--persona-light) * (var(--persona-b) + (0.12 * cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn))) + 0.5 * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn)))) * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn)))) * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn)))) * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn)))) * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn)))) * max(0, cos(var(--persona-f) - (225deg + 0.05turn * sin(var(--persona-t) * 2turn))))) * (1 - var(--persona-thinking)) + (0.1 * cos(var(--persona-f) - var(--persona-t) * 16turn) + 0.55 * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn)) * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn)) * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn)) * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn)) * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn)) * max(0, cos(var(--persona-f) - var(--persona-t) * 16turn))) * var(--persona-thinking)), 1);
+    scale: 0.985;
+    transform-box: fill-box;
+    transform-origin: center;
+    translate: calc(cos(var(--persona-f)) * var(--persona-gap) * 1px) calc(sin(var(--persona-f)) * var(--persona-gap) * 1px);
+}
+
+@utility persona-glint-glow {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, color-mix(in oklab, var(--persona-ink) 14%, transparent), transparent);
+    opacity: calc((0.55 + 0.3 * var(--persona-listening) * var(--persona-pulse) + 0.6 * (var(--persona-voice) * var(--persona-speaking))) * (1 - 0.8 * var(--persona-asleep)));
+    scale: calc(var(--persona-body) * (1 + 0.2 * (var(--persona-voice) * var(--persona-speaking))));
+}
+
+@utility persona-glint-orbit {
+    inset: 0;
+    position: absolute;
+    opacity: var(--persona-thinking);
+    rotate: calc(var(--persona-t) * 12turn);
+}
+
+@utility persona-glint-orbiter {
+    inset: 0;
+    position: absolute;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3C54.6 33.2 66.8 45.4 97 50 66.8 54.6 54.6 66.8 50 97 45.4 66.8 33.2 54.6 3 50 33.2 45.4 45.4 33.2 50 3Z'/%3E%3C/svg%3E");
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    background-color: var(--persona-ink);
+    rotate: calc(var(--persona-t) * -12turn);
+    scale: 0.16;
+    translate: 0 calc(var(--persona-body) * 46cqi * var(--persona-p));
+}
+
+@utility persona-glint-spark {
+    inset: 0;
+    position: absolute;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3C54.6 33.2 66.8 45.4 97 50 66.8 54.6 54.6 66.8 50 97 45.4 66.8 33.2 54.6 3 50 33.2 45.4 45.4 33.2 50 3Z'/%3E%3C/svg%3E");
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    background-color: var(--persona-ink);
+    opacity: calc((0.6 + 0.4 * sin(var(--persona-t) * 6turn) * var(--persona-p)) * (1 - var(--persona-asleep)) * (1 - var(--persona-thinking)));
+    scale: calc(var(--persona-s) * (0.85 + 0.15 * sin(var(--persona-t) * 6turn + (0.25) * 1turn) * var(--persona-p) + 0.3 * (var(--persona-voice) * var(--persona-speaking))));
+    translate: var(--persona-x) var(--persona-y);
+}
+
+@utility persona-glint-star {
+    inset: 0;
+    position: absolute;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3C54.6 33.2 66.8 45.4 97 50 66.8 54.6 54.6 66.8 50 97 45.4 66.8 33.2 54.6 3 50 33.2 45.4 45.4 33.2 50 3Z'/%3E%3C/svg%3E");
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    --persona-size: calc(var(--persona-body) * (1 + 0.03 * var(--persona-breath) + 0.05 * (var(--persona-voice) * var(--persona-speaking)) + 0.05 * var(--persona-listening) * var(--persona-pulse) - 0.24 * var(--persona-asleep)));
+    background-image: linear-gradient(150deg, color-mix(in oklab, var(--persona-ink) 60%, var(--background)), var(--persona-ink) 58%);
+    opacity: calc(1 - 0.5 * var(--persona-asleep));
+    rotate: calc(var(--persona-thinking) * 20deg * sin(var(--persona-t) * 12turn));
+    scale: calc(var(--persona-size) * (1 - 0.05 * (var(--persona-voice) * var(--persona-speaking)))) calc(var(--persona-size) * (1 + 0.11 * (var(--persona-voice) * var(--persona-speaking))));
+}
+
+@utility persona-halo {
+    inset: 0;
+    position: absolute;
+    --persona-ring: max(1.5px, 8.5% + 4% * (var(--persona-voice) * var(--persona-speaking)) + 2% * var(--persona-listening) * var(--persona-pulse) - 3.5% * var(--persona-asleep));
+    opacity: calc(1 - 0.55 * var(--persona-asleep));
+    scale: calc(var(--persona-body) * (1 + 0.015 * var(--persona-breath) + 0.06 * (var(--persona-voice) * var(--persona-speaking)) + 0.035 * var(--persona-listening) * var(--persona-pulse) - 0.08 * var(--persona-asleep)));
+}
+
+@utility persona-halo-bloom {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, transparent 60%, color-mix(in oklab, var(--persona-ink) 14%, transparent) 80%, transparent);
+    opacity: calc((0.45 + 0.35 * var(--persona-listening) + 0.2 * var(--persona-thinking) + 0.6 * (var(--persona-voice) * var(--persona-speaking))) * (1 - 0.8 * var(--persona-asleep)));
+    scale: calc(1.16 + 0.2 * (var(--persona-voice) * var(--persona-speaking)));
+}
+
+@utility persona-halo-comet {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: conic-gradient(from calc(var(--persona-t) * 16turn), transparent 45%, color-mix(in oklab, var(--persona-ink) 70%, transparent) 95%, var(--persona-ink) 99.5%, transparent);
+    mask-image: radial-gradient(closest-side, transparent calc(100% - var(--persona-ring) - 1px), black calc(100% - var(--persona-ring)), black calc(100% - 1px), transparent);
+    opacity: var(--persona-thinking);
+}
+
+@utility persona-halo-echo {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-color: color-mix(in oklab, var(--persona-ink) 45%, transparent);
+    mask-image: radial-gradient(closest-side, transparent calc(100% - max(1px, 7%) - 1px), black calc(100% - max(1px, 7%)), black calc(100% - 1px), transparent);
+    opacity: calc(var(--persona-speaking) * (0.2 + 0.8 * var(--persona-voice)));
+    scale: calc(0.5 + 0.38 * (var(--persona-voice) * var(--persona-speaking)));
+}
+
+@utility persona-halo-inner {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-color: color-mix(in oklab, var(--persona-ink) 18%, transparent);
+    mask-image: radial-gradient(closest-side, transparent calc(100% - max(1px, 1.6%) - 1px), black calc(100% - max(1px, 1.6%)), black calc(100% - 1px), transparent);
+    opacity: calc(1 - 0.6 * var(--persona-asleep));
+    scale: calc(0.8 - 0.03 * var(--persona-listening) * var(--persona-pulse));
+}
+
+@utility persona-halo-ring {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: conic-gradient(from calc(var(--persona-t) * 2turn), color-mix(in oklab, var(--persona-ink) 20%, transparent), color-mix(in oklab, var(--persona-ink) 45%, transparent) 40%, color-mix(in oklab, var(--persona-ink) 85%, transparent) 82%, var(--persona-ink) 97%, color-mix(in oklab, var(--persona-ink) 20%, transparent));
+    mask-image: radial-gradient(closest-side, transparent calc(100% - var(--persona-ring) - 1px), black calc(100% - var(--persona-ring)), black calc(100% - 1px), transparent);
+    opacity: calc(1 - 0.55 * var(--persona-thinking));
+}
+
+@utility persona-halo-track {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-color: color-mix(in oklab, var(--persona-ink) 16%, transparent);
+    mask-image: radial-gradient(closest-side, transparent calc(100% - var(--persona-ring) - 1px), black calc(100% - var(--persona-ring)), black calc(100% - 1px), transparent);
+}
+
+@utility persona-mana {
+    inset: 0;
+    position: absolute;
+    background-image: radial-gradient(circle at 50% 28%, var(--primary), var(--persona-deep));
+    border-radius: calc(50% + (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 3turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 11turn) * var(--persona-thinking))) calc(50% - (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 3turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 11turn) * var(--persona-thinking))) calc(50% + (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 4turn + (0.31) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 13turn + (0.31) * 1turn) * var(--persona-thinking))) calc(50% - (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 4turn + (0.31) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 13turn + (0.31) * 1turn) * var(--persona-thinking))) / calc(50% + (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 5turn + (0.57) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 10turn + (0.57) * 1turn) * var(--persona-thinking))) calc(50% + (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 3turn + (0.83) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 12turn + (0.83) * 1turn) * var(--persona-thinking))) calc(50% - (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 3turn + (0.83) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 12turn + (0.83) * 1turn) * var(--persona-thinking))) calc(50% - (9% + 6% * (var(--persona-voice) * var(--persona-speaking)) + 3% * var(--persona-listening) + 4% * var(--persona-thinking) - 5% * var(--persona-asleep)) * (sin(var(--persona-t) * 5turn + (0.57) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 10turn + (0.57) * 1turn) * var(--persona-thinking)));
+    box-shadow: inset 0 -3cqi 6cqi color-mix(in oklab, var(--persona-deep) 80%, transparent), inset 0 1.5cqi 3cqi color-mix(in oklab, var(--persona-shine) 40%, transparent);
+    filter: saturate(calc(1 - 0.7 * var(--persona-asleep))) brightness(calc(1 - 0.1 * var(--persona-asleep)));
+    overflow: hidden;
+    scale: calc(var(--persona-body) * (1 + 0.025 * var(--persona-breath) + 0.08 * (var(--persona-voice) * var(--persona-speaking)) + 0.04 * var(--persona-listening) * var(--persona-pulse) - 0.12 * var(--persona-asleep)));
+}
+
+@utility persona-mana-current {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, var(--persona-c), color-mix(in oklab, var(--persona-c) 45%, transparent) 55%, transparent);
+    translate: calc(20cqi * (cos(var(--persona-t) * 2turn + (var(--persona-i) / 3) * 1turn) * (1 - var(--persona-thinking)) + cos(var(--persona-t) * 9turn + (var(--persona-i) / 3) * 1turn) * var(--persona-thinking))) calc(20cqi * (sin(var(--persona-t) * 2turn + (var(--persona-i) / 3) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 9turn + (var(--persona-i) / 3) * 1turn) * var(--persona-thinking)));
+    opacity: 0.9;
+    scale: 0.9;
+}
+
+@utility persona-mana-glow {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, color-mix(in oklab, var(--persona-ink) 34%, transparent), transparent);
+    opacity: calc((0.45 + 0.25 * var(--persona-listening) + 0.2 * var(--persona-thinking) + 0.5 * (var(--persona-voice) * var(--persona-speaking))) * (1 - 0.75 * var(--persona-asleep)));
+    scale: calc(var(--persona-body) * (1.26 + 0.16 * (var(--persona-voice) * var(--persona-speaking)) + 0.06 * var(--persona-listening) * var(--persona-pulse)));
+}
+
+@utility persona-mana-sheen {
+    inset: 0;
+    position: absolute;
+    background-image: radial-gradient(ellipse 30% 18% at 35% 22%, color-mix(in oklab, var(--persona-shine) 80%, transparent), transparent), radial-gradient(ellipse 55% 28% at 50% 100%, color-mix(in oklab, var(--persona-hue-b) 45%, transparent), transparent);
+}
+
+@utility persona-obsidian {
+    inset: 0;
+    position: absolute;
+    opacity: calc(1 - 0.4 * var(--persona-asleep));
+    overflow: visible;
+    rotate: calc(var(--persona-thinking) * 8deg * sin(var(--persona-t) * 8turn));
+    scale: calc(var(--persona-body) * (1 + 0.02 * var(--persona-breath) + 0.04 * (var(--persona-voice) * var(--persona-speaking)) + 0.03 * var(--persona-listening) * var(--persona-pulse) - 0.1 * var(--persona-asleep)));
+    translate: 0 calc(-1.6cqi * var(--persona-breath) * (1 - var(--persona-asleep)) + 1.5cqi * var(--persona-asleep));
+}
+
+@utility persona-opal {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 40% 30%, var(--persona-shine), var(--persona-tint) 42%, color-mix(in oklch, var(--primary) 70%, var(--persona-tint)) 80%, var(--primary));
+    box-shadow: inset 0 -2.5cqi 5cqi color-mix(in oklab, var(--persona-hue-a) 45%, transparent), inset 0 0 0 max(0.5px, 0.4cqi) color-mix(in oklab, var(--persona-shine) 30%, transparent), inset 0 1.5cqi 3cqi color-mix(in oklab, var(--persona-shine) 60%, transparent);
+    filter: saturate(calc(1 - 0.7 * var(--persona-asleep))) brightness(calc(1 - 0.1 * var(--persona-asleep)));
+    overflow: hidden;
+    scale: calc(var(--persona-body) * (1 + 0.02 * var(--persona-breath) + 0.07 * (var(--persona-voice) * var(--persona-speaking)) + 0.04 * var(--persona-listening) * var(--persona-pulse) - 0.1 * var(--persona-asleep)));
+}
+
+@utility persona-opal-churn {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: conic-gradient(transparent 50%, color-mix(in oklab, var(--persona-shine) 85%, transparent) 88%, transparent);
+    filter: blur(2cqi);
+    opacity: calc(var(--persona-thinking) * 0.8);
+    rotate: calc(var(--persona-t) * -12turn);
+    scale: 0.84;
+}
+
+@utility persona-opal-core {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, color-mix(in oklab, var(--persona-shine) 95%, transparent), color-mix(in oklab, var(--persona-shine) 40%, transparent) 45%, transparent);
+    opacity: calc(0.5 + 0.25 * var(--persona-listening) * var(--persona-pulse) + 0.5 * (var(--persona-voice) * var(--persona-speaking)) - 0.35 * var(--persona-asleep));
+    scale: calc(0.45 + 0.06 * var(--persona-breath) - 0.1 * var(--persona-listening) + 0.16 * var(--persona-listening) * var(--persona-pulse) + 0.4 * (var(--persona-voice) * var(--persona-speaking)));
+}
+
+@utility persona-opal-glow {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, color-mix(in oklab, var(--persona-ink) 30%, transparent), transparent);
+    opacity: calc((0.5 + 0.25 * var(--persona-listening) + 0.15 * var(--persona-thinking) + 0.5 * (var(--persona-voice) * var(--persona-speaking))) * (1 - 0.75 * var(--persona-asleep)));
+    scale: calc(var(--persona-body) * (1.28 + 0.14 * (var(--persona-voice) * var(--persona-speaking)) + 0.06 * var(--persona-listening) * var(--persona-pulse)));
+}
+
+@utility persona-opal-patch {
+    inset: 0;
+    position: absolute;
+    border-radius: 50%;
+    background-image: radial-gradient(closest-side, color-mix(in oklch, var(--persona-c) 65%, var(--persona-shine)), color-mix(in oklab, color-mix(in oklch, var(--persona-c) 65%, var(--persona-shine)) 45%, transparent) 55%, transparent);
+    translate: calc(22cqi * (cos(var(--persona-t) * 2turn + (var(--persona-i) / 3) * 1turn) * (1 - var(--persona-thinking)) + cos(var(--persona-t) * 7turn + (var(--persona-i) / 3) * 1turn) * var(--persona-thinking))) calc(22cqi * (sin(var(--persona-t) * 2turn + (var(--persona-i) / 3) * 1turn) * (1 - var(--persona-thinking)) + sin(var(--persona-t) * 7turn + (var(--persona-i) / 3) * 1turn) * var(--persona-thinking)));
+    filter: blur(3cqi);
+    opacity: 0.75;
+    scale: 0.7;
+}
+
+@utility persona-opal-spec {
+    inset: 0;
+    position: absolute;
+    background-image: radial-gradient(ellipse 22% 13% at 37% 21%, color-mix(in oklab, var(--persona-shine) 95%, transparent), transparent), radial-gradient(ellipse 36% 10% at 50% 90%, color-mix(in oklab, var(--persona-shine) 30%, transparent), transparent);
+}
+
+@utility persona-ripple {
+    inset: 0;
+    position: absolute;
+    border: max(1px, 1.1cqi) solid color-mix(in oklab, var(--persona-ink) 50%, transparent);
+    border-radius: var(--persona-shape);
+    opacity: calc(0.8 - var(--persona-i) * 0.25);
+    scale: calc(1 - (1 - var(--persona-body)) * (var(--persona-i) + 0.7) / 3.2);
+}
+
+@utility persona-ripples {
+    inset: 0;
+    position: absolute;
+    opacity: var(--persona-listening);
+}
+
+@utility persona-scene {
+    inset: 0;
+    position: absolute;
+    --persona-body: var(--persona-small, 0.72);
+  @container (width < 3.5rem) {
+    --persona-small: 0.86;
+  }
+    content-visibility: auto;
+    forced-color-adjust: none;
+    pointer-events: none;
+}
+
+@utility persona-shadow {
+    inset: 0;
+    position: absolute;
+    background-image: radial-gradient(closest-side, color-mix(in oklab, var(--persona-ink) 26%, transparent), transparent);
+    opacity: calc(0.75 - 0.25 * var(--persona-breath) * (1 - var(--persona-asleep)) - 0.35 * var(--persona-asleep));
+    scale: calc(var(--persona-body) * (0.74 - 0.05 * var(--persona-breath))) calc(var(--persona-body) * 0.12);
+    translate: 0 calc(var(--persona-body) * 50cqi + 3cqi);
+}
+
+/* defaults a host theme overrides (zero specificity) */
+:where(:root) {
+
+  --destructive-foreground: var(--color-red-700);
+
+  --info: var(--color-blue-500);
+
+  --info-foreground: var(--color-blue-700);
+
+  --success: var(--color-emerald-500);
+
+  --success-foreground: var(--color-emerald-700);
+
+  --warning: var(--color-amber-500);
+
+  --warning-foreground: var(--color-amber-700);
+
+  --th-ansi-black: #24292f;
+
+  --th-ansi-blue: #0969da;
+
+  --th-ansi-bright-black: #57606a;
+
+  --th-ansi-bright-blue: #218bff;
+
+  --th-ansi-bright-cyan: #3192aa;
+
+  --th-ansi-bright-green: #1a7f37;
+
+  --th-ansi-bright-magenta: #a475f9;
+
+  --th-ansi-bright-red: #a40e26;
+
+  --th-ansi-bright-white: #8c959f;
+
+  --th-ansi-bright-yellow: #633c01;
+
+  --th-ansi-cyan: #1b7c83;
+
+  --th-ansi-green: #116329;
+
+  --th-ansi-magenta: #8250df;
+
+  --th-ansi-red: #cf222e;
+
+  --th-ansi-white: #6e7781;
+
+  --th-ansi-yellow: #4d2d00;
+
+  --th-attr: #0550ae;
+
+  --th-code-inline: #953800;
+
+  --th-command: #8250df;
+
+  --th-comment: #6e7781;
+
+  --th-deleted: #cf222e;
+
+  --th-function: #8250df;
+
+  --th-heading: #0550ae;
+
+  --th-inserted: #1a7f37;
+
+  --th-keyword: #cf222e;
+
+  --th-link: #0969da;
+
+  --th-literal: #0550ae;
+
+  --th-meta: #57606a;
+
+  --th-number: #0550ae;
+
+  --th-operator: #8250df;
+
+  --th-property: #0550ae;
+
+  --th-selector: #116329;
+
+  --th-string: #0a7f64;
+
+  --th-tag: #116329;
+
+  --th-type: #953800;
+
+  --th-variable: #953800;
+}
+
+:where(.dark) {
+
+  --destructive-foreground: var(--color-red-400);
+
+  --info: var(--color-blue-500);
+
+  --info-foreground: var(--color-blue-400);
+
+  --success: var(--color-emerald-500);
+
+  --success-foreground: var(--color-emerald-400);
+
+  --warning: var(--color-amber-500);
+
+  --warning-foreground: var(--color-amber-400);
+
+  --th-ansi-black: #484f58;
+
+  --th-ansi-blue: #58a6ff;
+
+  --th-ansi-bright-black: #6e7681;
+
+  --th-ansi-bright-blue: #79c0ff;
+
+  --th-ansi-bright-cyan: #56d4dd;
+
+  --th-ansi-bright-green: #56d364;
+
+  --th-ansi-bright-magenta: #d2a8ff;
+
+  --th-ansi-bright-red: #ffa198;
+
+  --th-ansi-bright-white: #ffffff;
+
+  --th-ansi-bright-yellow: #e3b341;
+
+  --th-ansi-cyan: #39c5cf;
+
+  --th-ansi-green: #3fb950;
+
+  --th-ansi-magenta: #bc8cff;
+
+  --th-ansi-red: #ff7b72;
+
+  --th-ansi-white: #b1bac4;
+
+  --th-ansi-yellow: #d29922;
+
+  --th-attr: #79c0ff;
+
+  --th-code-inline: #ffa657;
+
+  --th-command: #d2a8ff;
+
+  --th-comment: #8b949e;
+
+  --th-deleted: #ff7b72;
+
+  --th-function: #d2a8ff;
+
+  --th-heading: #79c0ff;
+
+  --th-inserted: #7ee787;
+
+  --th-keyword: #ff7b72;
+
+  --th-link: #58a6ff;
+
+  --th-literal: #79c0ff;
+
+  --th-meta: #8b949e;
+
+  --th-number: #79c0ff;
+
+  --th-operator: #d2a8ff;
+
+  --th-property: #79c0ff;
+
+  --th-selector: #7ee787;
+
+  --th-string: #a5d6ff;
+
+  --th-tag: #7ee787;
+
+  --th-type: #ffa657;
+
+  --th-variable: #ffa657;
+}
+  @property --scroll-fade-t {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-b {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-s {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-e {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: 0px;
+}
+  @property --scroll-fade-mask {
+    syntax: "*";
+    inherits: false;
+}
+
+@utility scroll-fade {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-block: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out, scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-y {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-block: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out, scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-x {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-inline: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-inline));
+    mask-image: var(--scroll-fade-mask, var(--scroll-fade-inline));
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-inline: linear-gradient(to left, transparent 0, #000 var(--scroll-fade-s, 0px), #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+  }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out, scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)), calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-t {
+    --_scroll-fade-size-t: var(--scroll-fade-t-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to bottom, transparent 0, #000 var(--scroll-fade-t, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-t: var(--_scroll-fade-size-t);
+  }
+}
+
+@utility scroll-fade-b {
+    --_scroll-fade-size-b: var(--scroll-fade-b-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--scroll-fade-b, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-l {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+  }
+}
+
+@utility scroll-fade-r {
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-s {
+    --_scroll-fade-size-s: var(--scroll-fade-s-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-mask: linear-gradient(to left, transparent 0, #000 var(--scroll-fade-s, 0px), #000 100%);
+  }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--scroll-fade-reveal, calc(var(--spacing) * 24));
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-s: var(--_scroll-fade-size-s);
+  }
+}
+
+@utility scroll-fade-e {
+    --_scroll-fade-size-e: var(--scroll-fade-e-size, var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10))));
+    --scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+    -webkit-mask-image: var(--scroll-fade-mask);
+    mask-image: var(--scroll-fade-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    --scroll-fade-mask: linear-gradient(to left, #000 0, #000 calc(100% - var(--scroll-fade-e, 0px)), transparent 100%);
+  }
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+    animation-fill-mode: both;
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-* {
+    --scroll-fade-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-size: --value([length], [percentage]);
+  }
+}
+
+@utility scroll-fade-t-* {
+    --scroll-fade-t-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-t-size: --value([length], [percentage]);
+  }
+}
+
+@utility scroll-fade-b-* {
+    --scroll-fade-b-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-b-size: --value([length], [percentage]);
+  }
+}
+
+@utility scroll-fade-s-* {
+    --scroll-fade-s-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-s-size: --value([length], [percentage]);
+  }
+}
+
+@utility scroll-fade-e-* {
+    --scroll-fade-e-size: calc(var(--spacing) * --value(integer));
+  & {
+    --scroll-fade-e-size: --value([length], [percentage]);
+  }
+}
+
+@utility scroll-fade-none {
+    --scroll-fade-mask: none;
+}
+  @property --shimmer-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 20deg;
+}
+  @property --shimmer-image {
+    syntax: "*";
+    inherits: false;
+}
+  @property --shimmer-text-fill {
+    syntax: "*";
+    inherits: false;
+}
+
+@utility shimmer {
+    --_spread: var(--shimmer-spread, calc(3ch + 40px));
+    --_base: currentColor;
+    --_highlight: var(--shimmer-color, oklch(from currentColor l c h / calc(alpha * 0.2)));
+    -webkit-text-fill-color: var(--shimmer-text-fill, transparent);
+    background-image: var(--shimmer-image, linear-gradient(calc(90deg + var(--shimmer-angle)), var(--_base) calc(50% - var(--_spread)), color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% - var(--_spread) * 0.5), var(--_highlight) 50%, color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% + var(--_spread) * 0.5), var(--_base) calc(50% + var(--_spread))));
+    background-repeat: no-repeat;
+    background-position: 0 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    background-size: calc(200% + var(--_spread) * 2) 100%;
+    animation: tw-shimmer var(--shimmer-duration, 2s) linear infinite;
+  @variant dark {
+    --_highlight: var(--shimmer-color, oklch(from currentColor max(0.8, calc(l + 0.4)) c h / calc(alpha + 0.4)));
+  }
+  &:where([dir="rtl"], [dir="rtl"] *):not(:where([dir="rtl"] [dir="ltr"], [dir="rtl"] [dir="ltr"] *):not(:where([dir="rtl"] [dir="ltr"] [dir="rtl"], [dir="rtl"] [dir="ltr"] [dir="rtl"] *))) {
+    animation-direction: reverse;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+    animation: none;
+  }
+}
+
+@utility shimmer-once {
+    animation-iteration-count: 1;
+}
+
+@utility shimmer-reverse {
+    animation-direction: reverse;
+}
+
+@utility shimmer-none {
+    --shimmer-image: none;
+    --shimmer-text-fill: currentColor;
+}
+
+@utility shimmer-color-* {
+    --shimmer-color: --value(--color, [color]);
+  & {
+    --shimmer-color: color-mix(in oklch, --value(--color, [color]) calc(--modifier(integer) * 1%), transparent);
+  }
+}
+
+@utility shimmer-duration-* {
+    --shimmer-duration: calc(--value(integer) * 1ms);
+}
+
+@utility shimmer-spread-* {
+    --shimmer-spread: calc(var(--spacing) * --value(integer));
+  & {
+    --shimmer-spread: --value([length], [percentage]);
+  }
+}
+
+@utility shimmer-angle-* {
+    --shimmer-angle: calc(--value(integer) * 1deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+    animation: none;
+  }
+}
+
+/* shadcn.io Prose (ref/shadcnio/prose registry-item.json css), as the registry gives it: nested rules kept. */
+@layer components {
+  .typeset {
+    --typeset-font-body: inherit;
+    --typeset-font-heading: var(--font-heading);
+    --typeset-font-mono: var(--font-mono);
+    --typeset-size: 1em;
+    --typeset-leading: 1.75;
+    --typeset-flow: 1.25em;
+    font-family: var(--typeset-font-body);
+    font-size: calc(var(--typeset-size) * 1.125);
+    line-height: var(--typeset-leading);
+    color: var(--color-foreground, currentColor);
+    overflow-wrap: break-word;
+    margin-trim: block-start;
+    @media (min-width: 48rem), print {
+      font-size: var(--typeset-size);
+    }
+    --typeset-muted: var(--color-muted-foreground, color-mix(in oklab, currentColor 60%, transparent));
+    --typeset-rule: var(--color-border, color-mix(in oklab, currentColor 20%, transparent));
+  }
+  .typeset *:not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *, [data-slot="code-block-content"], [data-slot="code-block-content"] *)) {
+    &:where(p) {
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+    }
+    &:where(h1, h2, h3, h4, h5, h6) {
+      margin-block-end: 0;
+      font-family: var(--typeset-font-heading);
+      font-weight: 600;
+      color: var(--color-foreground, currentColor);
+    }
+    &:where(h1) {
+      margin-block-start: var(--typeset-flow);
+      font-size: 1.75em;
+      line-height: 1.3;
+    }
+    &:where(h2) {
+      margin-block-start: calc(var(--typeset-flow) * 1.4);
+      font-size: 1.25em;
+      line-height: 1.4;
+    }
+    &:where(h3) {
+      margin-block-start: var(--typeset-flow);
+      font-size: 1.125em;
+      line-height: 1.45;
+    }
+    &:where(h4) {
+      margin-block-start: var(--typeset-flow);
+      font-size: 1em;
+      line-height: 1.5;
+    }
+    &:where(h5) {
+      margin-block-start: calc(var(--typeset-flow) / 0.875);
+      font-size: 0.875em;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--typeset-muted);
+    }
+    &:where(h6) {
+      margin-block-start: calc(var(--typeset-flow) / 0.8125);
+      font-size: 0.8125em;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--typeset-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    &:where([id]) {
+      scroll-margin-block-start: var(--typeset-flow);
+    }
+    &:where(h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + *) {
+      margin-block-start: 1em;
+    }
+    &:where(:is(h1, h2, h3, h4) :is(code)) {
+      font-size: 0.9em;
+    }
+    &:where(a) {
+      font-weight: 500;
+      color: inherit;
+      text-decoration-line: underline;
+      text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+    }
+    &:where(a:hover) {
+      text-decoration-color: currentColor;
+    }
+    &:where(a:focus-visible) {
+      outline: 2px solid var(--color-ring, currentColor);
+      outline-offset: 2px;
+      border-radius: 0.125em;
+    }
+    &:where(:is(h1, h2, h3, h4, h5, h6) :is(a)) {
+      font-weight: inherit;
+    }
+    &:where(strong, b) {
+      font-weight: 600;
+    }
+    &:where(:is(h1, h2, h3, h4) :is(strong, b)) {
+      font-weight: 600;
+    }
+    &:where(mark) {
+      padding: 0.05em 0.15em;
+      color: inherit;
+      background-color: color-mix(in oklab, oklch(0.86 0.17 95) 40%, transparent);
+      border-radius: 0.2em;
+    }
+    &:where(abbr[title]) {
+      text-decoration-line: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 0.2em;
+      cursor: help;
+    }
+    &:where(del, s) {
+      color: var(--typeset-muted);
+      text-decoration-line: line-through;
+    }
+    &:where(sup, sub) {
+      position: relative;
+      font-size: 0.75em;
+      line-height: 0;
+      vertical-align: baseline;
+    }
+    &:where(sup) {
+      top: -0.5em;
+    }
+    &:where(sub) {
+      bottom: -0.25em;
+    }
+    &:where(sup a) {
+      font-weight: 500;
+      text-decoration-line: none;
+    }
+    &:where(ul) {
+      list-style-type: disc;
+    }
+    &:where(ol) {
+      list-style-type: decimal;
+    }
+    &:where(ul ul) {
+      list-style-type: circle;
+    }
+    &:where(ul ul ul) {
+      list-style-type: square;
+    }
+    &:where(ol[type="a" i]) {
+      list-style-type: lower-alpha;
+    }
+    &:where(ol[type="i" i]) {
+      list-style-type: lower-roman;
+    }
+    &:where(ol[type="A" s]) {
+      list-style-type: upper-alpha;
+    }
+    &:where(ol[type="I" s]) {
+      list-style-type: upper-roman;
+    }
+    &:where(ul, ol) {
+      padding-inline-start: 1.5em;
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+    }
+    &:where(li) {
+      padding-inline-start: 0.4em;
+      margin-block-start: 0.5em;
+    }
+    &:where(li > p, li > ul, li > ol) {
+      margin-block-start: 0.5em;
+    }
+    &:where(ul > li)::marker {
+      color: var(--typeset-muted);
+    }
+    &:where(ol > li)::marker {
+      color: var(--typeset-muted);
+    }
+    &:where(ul.contains-task-list) {
+      padding-inline-start: 0.25em;
+      list-style-type: none;
+    }
+    &:where(li.task-list-item > input[type="checkbox"]) {
+      margin-inline-end: 0.5em;
+      vertical-align: -0.1em;
+      accent-color: var(--color-primary, currentColor);
+    }
+    &:where(details) {
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+    }
+    &:where(summary) {
+      font-weight: 500;
+      cursor: pointer;
+    }
+    &:where(summary)::marker {
+      color: var(--typeset-muted);
+    }
+    &:where(kbd) {
+      padding: 0.0625em 0.35em;
+      font-family: inherit;
+      font-size: 0.85em;
+      font-weight: 500;
+      border: 1px solid var(--typeset-rule);
+      border-block-end-width: 2px;
+      border-radius: min(calc(var(--radius, 0.5em) * 0.6), 0.35em);
+    }
+    &:where(dl) {
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+    }
+    &:where(dt) {
+      margin-block-start: 1em;
+      font-weight: 500;
+    }
+    &:where(dt + dt) {
+      margin-block-start: 0.25em;
+    }
+    &:where(dd) {
+      padding-inline-start: 1em;
+      margin-block-start: 0.25em;
+      margin-inline-start: 0;
+      color: var(--typeset-muted);
+    }
+    &:where(:not(pre) > code) {
+      padding: 0.125em 0.3em;
+      font-family: var(--typeset-font-mono);
+      font-size: 0.85em;
+      background-color: var(--color-muted, color-mix(in oklab, currentColor 8%, transparent));
+      border-radius: min(calc(var(--radius, 0.5em) * 0.6), 0.35em);
+    }
+    &:where(pre) {
+      padding: 0.75em 1em;
+      margin-block-start: calc(var(--typeset-flow) / 0.875);
+      margin-block-end: 0;
+      overflow-x: auto;
+      font-family: var(--typeset-font-mono);
+      font-size: 0.875em;
+      line-height: 1.5;
+      tab-size: 2;
+      background-color: var(--color-muted, color-mix(in oklab, currentColor 8%, transparent));
+      border-radius: var(--radius, 0.5em);
+      direction: ltr;
+    }
+    &:where(pre code) {
+      padding: 0;
+      font-family: inherit;
+      font-size: inherit;
+      background-color: transparent;
+      border-radius: 0;
+    }
+    &:where(blockquote) {
+      padding-inline-start: 1em;
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      margin-inline: 0;
+      border-inline-start: 2px solid var(--typeset-rule);
+    }
+    &:where(hr) {
+      margin-block-start: calc(var(--typeset-flow) * 2.4);
+      margin-block-end: 0;
+      border: 0;
+      border-block-start: 1px solid var(--typeset-rule);
+    }
+    &:where(hr + h1, hr + h2, hr + h3, hr + h4) {
+      margin-block-start: var(--typeset-flow);
+    }
+    &:where(.footnotes, [data-footnotes]) {
+      padding-block-start: var(--typeset-flow);
+      margin-block-start: calc(var(--typeset-flow) * 2);
+      font-size: 0.875em;
+      color: var(--typeset-muted);
+      border-block-start: 1px solid var(--typeset-rule);
+    }
+    &:where(math[display="block"]) {
+      padding-block: 0.25em;
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    &:where(img, video) {
+      max-width: 100%;
+      height: auto;
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      border-radius: var(--radius, 0.5em);
+    }
+    &:where(p img) {
+      margin-block-start: 0;
+    }
+    &:where(figure) {
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      margin-inline: 0;
+    }
+    &:where(figcaption, caption) {
+      margin-block-start: calc(0.75em / 0.875);
+      font-size: 0.875em;
+      color: var(--typeset-muted);
+      text-align: center;
+    }
+    &:where(caption) {
+      caption-side: bottom;
+    }
+    &:where(table) {
+      max-width: 100%;
+      margin-block-start: var(--typeset-flow);
+      margin-block-end: 0;
+      font-size: 1em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
+      border-spacing: 0;
+      border-collapse: separate;
+      border-block-end: 1px solid var(--typeset-rule);
+    }
+    &:where(.typeset-scroll) {
+      margin-block-start: var(--typeset-flow);
+      overflow-x: auto;
+    }
+    &:where(.typeset-scroll > *) {
+      margin-block-start: 0;
+    }
+    &:where(.typeset-scroll table) {
+      width: max-content;
+      max-width: none;
+    }
+    &:where(thead th) {
+      padding: 0.65em 1em;
+      font-weight: 500;
+      text-align: start;
+      white-space: nowrap;
+    }
+    &:where(:is(tbody, tfoot) :is(td, th)) {
+      padding: 0.75em 1em;
+      vertical-align: top;
+      text-align: start;
+      border-block-start: 1px solid var(--typeset-rule);
+    }
+    &:where(tbody th, tfoot th) {
+      font-weight: 500;
+    }
+    &:where(th:first-child, td:first-child) {
+      padding-inline-start: 0;
+    }
+    &:where(th[align="center"], td[align="center"]) {
+      text-align: center;
+    }
+    &:where(th[align="right"], td[align="right"]) {
+      text-align: end;
+    }
+    &:where(li > blockquote, li > table, li > figure) {
+      margin-block-start: 0.5em;
+    }
+    &:where(li > pre) {
+      margin-block-start: calc(0.5em / 0.875);
+    }
+    @media print {
+      &:where(pre, table, blockquote, figure) {
+        break-inside: avoid;
+      }
+      &:where(h1, h2, h3, h4) {
+        break-after: avoid;
+      }
+    }
+    @media (forced-colors: active) {
+      &:where(:not(pre) > code) {
+        border: 1px solid;
+      }
+    }
+  }
+  .typeset > :where([data-slot="code-block"][data-size]):not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *)) {
+    margin-block-start: var(--typeset-flow);
+  }
+  .typeset > :where(:first-child):not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *)), .typeset > :where(:first-child) > :where(:first-child):not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *)), .typeset :where(li > :first-child, blockquote > :first-child, td > :first-child, th > :first-child, dd > :first-child, figure > :first-child, figure > picture > img):not(:where(.not-typeset, [data-not-typeset], .not-typeset *, [data-not-typeset] *)) {
+    margin-block-start: 0;
+  }
+  .typeset-docs {
+    --typeset-font-body: var(--font-sans);
+    --typeset-font-heading: var(--font-sans);
+    --typeset-font-mono: var(--font-mono);
+    --typeset-size: 16px;
+    --typeset-leading: 1.75;
+    --typeset-flow: 1.25em;
+  }
+  .typeset-docs :where(thead th) {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+}
+
+/* A turn is the agent's messages up to the user's next one. A reasoning record starts a new assistant
+   message (GO_SPEC, "parentMessageId"), so a turn of several steps is several messages, while the
+   thread's layout (assistant-ui's template) spaces each as a whole reply: a 24px gap and room for
+   an action bar. Within a turn they are drawn as one block: a message followed by anything but the
+   user's next message keeps no room for its action bar, and sits as close to what follows as the
+   parts of one message do (its gap-3). The turn's last message keeps its action bar.
+   scripts/turn-spacing-check.mjs. */
+[data-slot="aui_assistant-message-root"]:has(+ :not([data-role="user"])) {
+  margin-bottom: -0.75rem;
+  padding-bottom: 0;
+}
+[data-slot="aui_assistant-message-root"]:has(+ :not([data-role="user"])) > [data-slot="aui_assistant-message-footer"] {
+  display: none;
+}
+/* A turn's steps are one Trace in shadcn.io's Chat demo (chat/code/demos/default.tsx:529), its lines a gap-2 apart: a
+   message that ends on its steps sits that close to the next when that one starts with its own (24px - 16px). */
+[data-slot="aui_assistant-message-root"]:has(> [data-slot="message"] > [data-slot="aui_assistant-message-content"] > [data-slot="aui_chain-of-thought"]:last-child):has(+ [data-slot="aui_assistant-message-root"] > [data-slot="message"] > [data-slot="aui_assistant-message-content"] > [data-slot="aui_chain-of-thought"]:first-child) {
+  margin-bottom: -1rem;
+}
+/* A message whose one step draws nothing (a call whose tool UI is empty, as generative UI's read_me) takes no room. */
+[data-slot="aui_assistant-message-root"]:has([data-slot="aui_assistant-message-content"] > [data-slot="aui_chain-of-thought"]:only-child > [data-slot="trace"]:only-child:empty) {
+  display: none;
+}

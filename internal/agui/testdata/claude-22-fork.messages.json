@@ -1,0 +1,22 @@
+[
+ {
+  "content": "OK",
+  "id": "r1-1",
+  "role": "assistant"
+ },
+ {
+  "content": "Remember the secret word OTTER. Reply with just OK.",
+  "id": "history-1",
+  "role": "user"
+ },
+ {
+  "content": "OK",
+  "id": "history-2",
+  "role": "assistant"
+ },
+ {
+  "content": "OTTER",
+  "id": "r2-1",
+  "role": "assistant"
+ }
+]

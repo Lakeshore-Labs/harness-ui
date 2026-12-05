@@ -1,0 +1,141 @@
+[
+ {
+  "id": "toolu_014wcvqaFNBeKtMCNhM45tEc-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"select:mcp__web__artifact\",\"max_results\":1}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_014wcvqaFNBeKtMCNhM45tEc",
+    "type": "function"
+   },
+   {
+    "function": {
+     "arguments": "{\"title\":\"Hello\",\"type\":\"html\",\"content\":\"\u003c!DOCTYPE html\u003e\\n\u003chtml lang=\\\"en\\\"\u003e\\n\u003chead\u003e\\n  \u003cmeta charset=\\\"utf-8\\\"\u003e\\n  \u003ctitle\u003eHello\u003c/title\u003e\\n\u003c/head\u003e\\n\u003cbody\u003e\\n  \u003ch1\u003eHello\u003c/h1\u003e\\n\u003c/body\u003e\\n\u003c/html\u003e\"}",
+     "name": "artifact"
+    },
+    "id": "toolu_01Cg2v2TfxnLhCdmYVyEetjf",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_014wcvqaFNBeKtMCNhM45tEc"
+  },
+  "id": "tool-toolu_014wcvqaFNBeKtMCNhM45tEc",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__web__artifact",
+  "id": "FchBPLq-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__web__artifact",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__artifact"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_014wcvqaFNBeKtMCNhM45tEc"
+ },
+ {
+  "content": "I created the \"Hello\" HTML artifact. It's 9 lines long and has one `\u003ch1\u003e` that says Hello.",
+  "id": "vNyADNQ-1",
+  "role": "assistant"
+ },
+ {
+  "id": "toolu_01MmL763NwbXLPDf7Ejsy1ie-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"query\":\"update_artifact\",\"max_results\":5}",
+     "name": "ToolSearch"
+    },
+    "id": "toolu_01MmL763NwbXLPDf7Ejsy1ie",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "kind": "other",
+   "status": "pending",
+   "title": "ToolSearch",
+   "toolCallId": "toolu_01MmL763NwbXLPDf7Ejsy1ie"
+  },
+  "id": "tool-toolu_01MmL763NwbXLPDf7Ejsy1ie",
+  "role": "activity"
+ },
+ {
+  "content": "Tool: mcp__web__update_artifact",
+  "id": "YyydXVQ-1",
+  "metadata": {
+   "acp": {
+    "title": "ToolSearch",
+    "kind": "other",
+    "status": "completed",
+    "content": [
+     {
+      "content": {
+       "text": "Tool: mcp__web__update_artifact",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "rawOutput": [
+     {
+      "type": "tool_reference",
+      "tool_name": "mcp__web__update_artifact"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_01MmL763NwbXLPDf7Ejsy1ie"
+ },
+ {
+  "content": "The artifact's title right now is exactly **\"Hello edited by me\"**. I'll update the h1 and leave the title alone.",
+  "id": "YyydXVQ-2",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"id\":\"toolu_01Cg2v2TfxnLhCdmYVyEetjf\",\"content\":\"\u003c!DOCTYPE html\u003e\\n\u003chtml lang=\\\"en\\\"\u003e\\n\u003chead\u003e\\n  \u003cmeta charset=\\\"utf-8\\\"\u003e\\n  \u003ctitle\u003eHello\u003c/title\u003e\\n\u003c/head\u003e\\n\u003cbody\u003e\\n  \u003ch1\u003eBye\u003c/h1\u003e\\n\u003c/body\u003e\\n\u003c/html\u003e\"}",
+     "name": "update_artifact"
+    },
+    "id": "toolu_01FGPN73KMBCw2BFNHte4CTA",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "content": "I updated the same artifact (id `toolu_01Cg2v2TfxnLhCdmYVyEetjf`), and its h1 now says **Bye**. The title is still \"Hello edited by me\", since I only changed the content.\n\nThe `\u003ctitle\u003e` tag inside the HTML still says \"Hello\". I left it because you only asked for the h1 to change.",
+  "id": "fzWCgaC-1",
+  "role": "assistant"
+ }
+]

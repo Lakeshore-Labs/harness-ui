@@ -1,0 +1,12 @@
+[
+ {
+  "content": "Hello! How can I help you today?",
+  "id": "r1-1",
+  "role": "assistant"
+ },
+ {
+  "content": "Hi!",
+  "id": "r2-1",
+  "role": "assistant"
+ }
+]

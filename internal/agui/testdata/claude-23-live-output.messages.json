@@ -1,0 +1,75 @@
+[
+ {
+  "id": "toolu_011vdRzy4RcXYj2S7xFCRg2N-message",
+  "role": "assistant",
+  "toolCalls": [
+   {
+    "function": {
+     "arguments": "{\"command\":\"for i in 1 2 3 4 5; do echo line $i; sleep 1; done\",\"description\":\"Print five numbered lines, one per second\"}",
+     "name": "Bash"
+    },
+    "id": "toolu_011vdRzy4RcXYj2S7xFCRg2N",
+    "type": "function"
+   }
+  ]
+ },
+ {
+  "activityType": "acp:terminal",
+  "content": {
+   "output": "line 1\nline 2\nline 3\nline 4\nline 5",
+   "terminal_exit": {
+    "exit_code": 0,
+    "signal": null,
+    "terminal_id": "toolu_011vdRzy4RcXYj2S7xFCRg2N"
+   },
+   "terminal_info": {
+    "terminal_id": "toolu_011vdRzy4RcXYj2S7xFCRg2N"
+   },
+   "title": "for i in 1 2 3 4 5; do echo line $i; sleep 1; done",
+   "toolCallId": "toolu_011vdRzy4RcXYj2S7xFCRg2N"
+  },
+  "id": "terminal-toolu_011vdRzy4RcXYj2S7xFCRg2N",
+  "role": "activity"
+ },
+ {
+  "activityType": "acp:tool",
+  "content": {
+   "content": [
+    {
+     "terminalId": "toolu_011vdRzy4RcXYj2S7xFCRg2N",
+     "type": "terminal"
+    }
+   ],
+   "kind": "execute",
+   "status": "pending",
+   "title": "for i in 1 2 3 4 5; do echo line $i; sleep 1; done",
+   "toolCallId": "toolu_011vdRzy4RcXYj2S7xFCRg2N"
+  },
+  "id": "tool-toolu_011vdRzy4RcXYj2S7xFCRg2N",
+  "role": "activity"
+ },
+ {
+  "content": "completed",
+  "id": "r1-1",
+  "metadata": {
+   "acp": {
+    "title": "for i in 1 2 3 4 5; do echo line $i; sleep 1; done",
+    "kind": "execute",
+    "status": "completed",
+    "content": [
+     {
+      "terminalId": "toolu_011vdRzy4RcXYj2S7xFCRg2N",
+      "type": "terminal"
+     }
+    ]
+   }
+  },
+  "role": "tool",
+  "toolCallId": "toolu_011vdRzy4RcXYj2S7xFCRg2N"
+ },
+ {
+  "content": "The last number it printed was **5**. The final line of output was `line 5`.",
+  "id": "r1-2",
+  "role": "assistant"
+ }
+]
