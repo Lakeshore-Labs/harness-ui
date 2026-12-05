@@ -34,9 +34,9 @@ packages/ui, packages/agent-react                       agent, server           
 
 ## Screenshots
 
-**Approvals.** Pi asks before calling a tool; the card offers the harness's own choices.
+**Approvals.** Claude Code asks before it calls one of the page's own tools; the card offers the harness's own choices.
 
-![Pi's code-mode script and a Run command approval card](docs/images/approve.jpg)
+![Claude Code asking to call the page's browser_snapshot tool, with No, Yes and don't ask again, and Yes](docs/images/approve.jpg)
 
 <table>
 <tr>
