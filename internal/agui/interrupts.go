@@ -383,20 +383,28 @@ func (t *Translator) interrupt() []events.Event {
 	return out
 }
 
-// Answered takes the open requests when the tool messages answer every one of them: a thread
-// continues once the next run's messages answer each pending frontend call (AG-UI 1.0, Frontend
-// tools). With one left unanswered (a call without a tool message, a permission, an elicitation)
-// it takes none.
+// Answered takes the open requests when the tool messages answer every one the client was shown:
+// a thread continues once the next run's messages answer each pending frontend call (AG-UI 1.0,
+// Frontend tools). With one left unanswered (a call without a tool message, a permission, an
+// elicitation) it takes none. A call that came after the run finished was never shown, so the
+// client cannot answer it: it stays open for the turn's end to withdraw.
 func (t *Translator) Answered(messages []types.Message) map[string]Answer {
 	answers := map[string]Answer{}
+	var unseen []*pending
 	for _, p := range t.pending {
+		if p.call != nil && !p.call.shown {
+			unseen = append(unseen, p)
+			continue
+		}
 		i := slices.IndexFunc(messages, func(m types.Message) bool { return m.Role == types.RoleTool && m.ToolCallID == p.interrupt.ID })
 		if p.call == nil || i < 0 {
 			return nil
 		}
 		answers[p.interrupt.ID] = Answer{Tool: &messages[i]}
 	}
-	t.pending = nil
+	if len(answers) > 0 {
+		t.pending = unseen
+	}
 	return answers
 }
 

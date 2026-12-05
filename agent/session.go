@@ -40,6 +40,7 @@ type session struct {
 	last      *run
 	prompting bool                        // an ACP turn is in progress
 	turnEnded chan struct{}               // closed when that turn's prompt returns
+	answers   []agui.Message              // the client's answers to a turn being cancelled, not yet in messages
 	cancelled bool                        // Abort came before the prompt was sent
 	sent      bool                        // the turn's prompt is sent: an Abort now is session/cancel
 	asked     map[string]chan agui.Answer // agent requests waiting, by interrupt id
@@ -123,13 +124,13 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 	if s.tr.Running() {
 		return nil, ErrBusy
 	}
-	var answered []agui.Message
 	if s.prompting && len(prompt.Prompt) > 0 {
 		// A message that comes with an answer to every open call continues the thread (AG-UI 1.0,
 		// Frontend tools; react-ag-ui answers the pending calls with an error when the user sends
 		// one). The turn is cancelled before the message is prompted, as Zed starts a turn
 		// (acp_thread.rs, run_turn). The agent may take the cancel before the answers, so only the
-		// history is sure to have them.
+		// history is sure to have them: it takes them when the run they answer is folded, whether
+		// or not this request lasts until the turn ends.
 		answers := s.tr.Answered(in.Messages)
 		if len(answers) == 0 {
 			return nil, ErrTurn
@@ -140,7 +141,7 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 					ch <- a
 					delete(s.asked, m.ToolCallID)
 				}
-				answered = append(answered, message(m))
+				s.answers = append(s.answers, message(m))
 			}
 		}
 		ended := s.turnEnded
@@ -166,7 +167,6 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 	if !s.prompting { // a new turn; one this run resumes keeps its own, so Stop still reaches the agent
 		s.cancelled, s.sent = false, false
 	}
-	s.messages = append(s.messages, answered...)
 	if len(prompt.Prompt) > 0 {
 		s.messages = append(s.messages, message(in.Messages[len(in.Messages)-1]))
 	}
@@ -385,6 +385,8 @@ func (s *session) fold() {
 		s.messages = agui.Fold(s.messages, s.last.events)
 		s.last = nil
 	}
+	s.messages = append(s.messages, s.answers...) // after the run that asked, before what the turn did next
+	s.answers = nil
 }
 
 // message is an AG-UI message as the transcript keeps it.
