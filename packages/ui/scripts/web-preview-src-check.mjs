@@ -2,7 +2,7 @@
 // blank page mounts its Usage example (WebPreview defaultUrl, the back, forward and reload buttons, WebPreviewUrl,
 // WebPreviewBody) on a page this check serves (page.route counts each load). The address field shows the address, the
 // frame loads it once, Reload loads it again and Back starts disabled; a WebPreviewBody `src` loads its own page in
-// place of the preview's. Red on the trimmed copy (#200), which had no address field and only HTML (srcDoc) pages.
+// place of the preview's. Red on the trimmed copy, which had no address field and only HTML (srcDoc) pages.
 // A host that follows links in the page (its `url` set from the frame's location on load) gets the linked page loaded
 // once, not twice: red on the registry's body, which sets `src` again whenever the address changes.
 // Usage: node packages/ui/scripts/web-preview-src-check.mjs [path to playwright-core]

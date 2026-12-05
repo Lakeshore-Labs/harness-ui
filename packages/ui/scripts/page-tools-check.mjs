@@ -385,7 +385,7 @@ try {
   console.log(`${fixedOk ? "PASS" : "FAIL"} browser_take_screenshot: a fixed header stays at the top of a scrolled viewport\n     got ${JSON.stringify(fixed)}`)
 
   // An ordinary page whose root sets its own insets, not scrolled: the viewport keeps the root's
-  // offset, as the page shows it and as before the page-of-no-origin path (review of PR #292).
+  // offset, as the page shows it and as before the page-of-no-origin path.
   const inset = await page.evaluate(async (src) => {
     const { pageTools } = await import(`/@fs${src}/page/tools.tsx`)
     const style = document.head.appendChild(document.createElement("style"))
