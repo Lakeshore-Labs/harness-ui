@@ -5,8 +5,8 @@ go 1.26.0
 replace github.com/Lakeshore-Labs/harness-ui => ../..
 
 require (
-	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205034050-899422e8a366
-	github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205034050-899422e8a366
+	github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205063002-0badd4f6f35b
+	github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205063002-0badd4f6f35b
 	github.com/Lakeshore-Labs/harness-ui v0.0.0
 	github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9
 	github.com/coder/acp-go-sdk v0.20.0

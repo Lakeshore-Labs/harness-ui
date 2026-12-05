@@ -1,7 +1,7 @@
-github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205034050-899422e8a366 h1:jIWgtIt8qwyl9e2ilAflZkuaOVI8SnJIdZpepvKK4UE=
-github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205034050-899422e8a366/go.mod h1:BTQKF6Iivm96WKcBHLCYFdrjxOYTAio2H8SqbMts60c=
-github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205034050-899422e8a366 h1:Y16Qqpj1kv365i4DZsEfONoa7LDP9pLjzA7HPjmIDcQ=
-github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205034050-899422e8a366/go.mod h1:4LR/p0XjOnSUEGeD1k7ielk6m0pIA8erHkRysYF5gsI=
+github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205063002-0badd4f6f35b h1:C8ihTIKkgpNL1ip9QqHfqZ/CByyUTj1BQkPr81kpU1U=
+github.com/Lakeshore-Labs/acp-memory v0.0.0-20261205063002-0badd4f6f35b/go.mod h1:BTQKF6Iivm96WKcBHLCYFdrjxOYTAio2H8SqbMts60c=
+github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205063002-0badd4f6f35b h1:gD+OGxsr9SPzSCQMxqJ0byd3ybMse8oZPvfxSFkqQPw=
+github.com/Lakeshore-Labs/acp-memory/sqlite v0.0.0-20261205063002-0badd4f6f35b/go.mod h1:632brz6z2gfDABg7fiiua4dhvpAH7tvcT9TmPS6zX5Q=
 github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9 h1:XDVFhEjJd/m924gc5Nn92Ddd6LQkqGiXmgub34YERAM=
 github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9/go.mod h1:ERAMOexUee4AIuoxksuuGoEcHl3aqLwaazjGwlR9ZCI=
 github.com/andybalholm/brotli v1.1.1 h1:PR2pgnyFznKEugtsUo0xLdDop5SKXd5Qf5ysW+7XdTA=
