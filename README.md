@@ -89,6 +89,9 @@ serves it) there is no such limit.
   signing in, run `make workbench` and open the printed local address.
 - **[A multi-user host](examples/host/README.md)**: several people, each with their own threads, files and computer,
   and the desktop with the chat in its sidebar. It depends on Lakeshore Labs modules that are not public.
+- **[Memory across sessions](examples/memory/README.md)**: one agent whose sessions are recorded with
+  [acp-memory](https://github.com/Lakeshore-Labs/acp-memory), so a later session, of the same harness or another, can
+  search what an earlier one was told.
 - **[The web app](apps/web)**: the UI `harness-ui` serves, built from the React packages.
 
 ## Embed it in your app
