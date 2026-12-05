@@ -291,7 +291,7 @@ func (a *Agent) run(ctx context.Context, id string, in types.RunAgentInput, stop
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.start(in, s.promptOf(in))
+	r, err := s.start(ctx, in, s.promptOf(in))
 	if err != nil {
 		return nil, err
 	}

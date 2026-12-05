@@ -39,6 +39,8 @@ type session struct {
 	messages  []agui.Message // the transcript before the last run
 	last      *run
 	prompting bool                        // an ACP turn is in progress
+	turnEnded chan struct{}               // closed when that turn's prompt returns
+	answers   []agui.Message              // the client's answers to a turn being cancelled, not yet in messages
 	cancelled bool                        // Abort came before the prompt was sent
 	sent      bool                        // the turn's prompt is sent: an Abort now is session/cancel
 	asked     map[string]chan agui.Answer // agent requests waiting, by interrupt id
@@ -115,7 +117,7 @@ func snapshot(transcript []agui.Message) []events.Message {
 
 // start begins a run: it answers the requests the input resumes, and prompts if it brings a
 // new user message.
-func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run, error) {
+func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.PromptRequest) (*run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.drain()
@@ -123,7 +125,41 @@ func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run,
 		return nil, ErrBusy
 	}
 	if s.prompting && len(prompt.Prompt) > 0 {
-		return nil, ErrTurn
+		// A message that comes with an answer to every open call continues the thread (AG-UI 1.0,
+		// Frontend tools; react-ag-ui answers the pending calls with an error when the user sends
+		// one). The turn is cancelled before the message is prompted, as Zed starts a turn
+		// (acp_thread.rs, run_turn). The agent may take the cancel before the answers, so only the
+		// history is sure to have them: it takes them when the run they answer is folded, whether
+		// or not this request lasts until the turn ends.
+		answers := s.tr.Answered(in.Messages)
+		if len(answers) == 0 {
+			return nil, ErrTurn
+		}
+		for _, m := range in.Messages {
+			if a, ok := answers[m.ToolCallID]; ok && m.Role == types.RoleTool {
+				if ch := s.asked[m.ToolCallID]; ch != nil {
+					ch <- a
+					delete(s.asked, m.ToolCallID)
+				}
+				s.answers = append(s.answers, message(m))
+				delete(answers, m.ToolCallID) // a repeated tool message is not a second answer
+			}
+		}
+		ended := s.turnEnded
+		if err := s.cancel(context.WithoutCancel(ctx)); err != nil { // the cancel goes even if the client has left
+			return nil, err
+		}
+		s.mu.Unlock()
+		select {
+		case <-ended:
+			s.mu.Lock()
+		case <-ctx.Done():
+			s.mu.Lock()
+			return nil, ctx.Err()
+		}
+		if s.prompting || s.tr.Running() { // another run began meanwhile
+			return nil, ErrBusy
+		}
 	}
 	if err := s.offer(in.Tools); err != nil {
 		return nil, err
@@ -186,6 +222,7 @@ func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run,
 		// the turn goes on; its prompt ends the run
 	case len(prompt.Prompt) > 0 || len(changes) > 0:
 		s.prompting = true
+		s.turnEnded = make(chan struct{})
 		go s.prompt(changes, prompt)
 	default: // nothing new to send: the run only shows the session's state
 		s.emit(s.tr.Finish(acp.PromptResponse{StopReason: acp.StopReasonEndTurn}))
@@ -274,11 +311,15 @@ func (s *session) prompt(changes []agui.ConfigChange, prompt acp.PromptRequest) 
 	defer s.mu.Unlock()
 	s.drain() // the turn's last updates come before its end
 	s.prompting = false
+	close(s.turnEnded)
 	s.dismiss() // the turn is over: requests still waiting are moot
 	if err != nil {
 		s.emit(s.tr.Fail(err))
 	} else {
 		s.emit(s.tr.Finish(res))
+	}
+	if len(s.answers) > 0 { // the turn ended with nothing more: the history still takes its answers
+		s.fold()
 	}
 }
 
@@ -348,6 +389,8 @@ func (s *session) fold() {
 		s.messages = agui.Fold(s.messages, s.last.events)
 		s.last = nil
 	}
+	s.messages = append(s.messages, s.answers...) // after the run that asked, before what the turn did next
+	s.answers = nil
 }
 
 // message is an AG-UI message as the transcript keeps it.

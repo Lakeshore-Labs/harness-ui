@@ -26,6 +26,7 @@ type Answer struct {
 }
 
 type pending struct {
+	shown      bool            // a run's end named it: the client knows of it
 	interrupt  types.Interrupt // ID only, for an app tool call
 	permission *acp.RequestPermissionRequest
 	form       *acp.CreateElicitationForm
@@ -40,7 +41,6 @@ type appCall struct {
 	byID           bool
 	name           string
 	args           json.RawMessage
-	shown          bool
 	started, ended bool
 }
 
@@ -179,8 +179,8 @@ func (t *Translator) calling(c *toolCall) bool {
 		if p.call == nil || p.call.started || p.call.name != c.app {
 			continue
 		}
-		if p.call.byID && p.interrupt.ID == string(c.ToolCallId) || !p.call.byID && p.call.shown && sameArgs(c.RawInput, p.call.args) {
-			p.call.started = p.call.shown // shown: its START went out; else it goes out when shown
+		if p.call.byID && p.interrupt.ID == string(c.ToolCallId) || !p.call.byID && p.shown && sameArgs(c.RawInput, p.call.args) {
+			p.call.started = p.shown // shown: its START went out; else it goes out when shown
 			return true
 		}
 	}
@@ -352,14 +352,15 @@ func (t *Translator) interrupt() []events.Event {
 	var interrupts []types.Interrupt
 	var calls []string
 	for _, p := range t.pending {
+		first := !p.shown
+		p.shown = true
 		c := p.call
 		if c == nil {
 			interrupts = append(interrupts, p.interrupt)
 			continue
 		}
 		calls = append(calls, p.interrupt.ID)
-		if !c.shown {
-			c.shown = true
+		if first {
 			if !c.started {
 				out = append(out, t.toolCallStart(acp.ToolCallId(p.interrupt.ID), c.name)...)
 			}
@@ -381,6 +382,31 @@ func (t *Translator) interrupt() []events.Event {
 	out = append(out, events.NewRunFinishedEventWithOptions(t.threadID, t.runID, outcome))
 	t.runID, t.lastRunID, t.owner, t.steered = "", t.runID, "", false
 	return out
+}
+
+// Answered takes the open requests when the tool messages answer every one the client was shown:
+// a thread continues once the next run's messages answer each pending frontend call (AG-UI 1.0,
+// Frontend tools). With one left unanswered (a call without a tool message, a permission, an
+// elicitation) it takes none. A request that came after the run finished was never shown, so the
+// client cannot answer it: it stays open for the turn's end to withdraw.
+func (t *Translator) Answered(messages []types.Message) map[string]Answer {
+	answers := map[string]Answer{}
+	var unseen []*pending
+	for _, p := range t.pending {
+		if !p.shown {
+			unseen = append(unseen, p)
+			continue
+		}
+		i := slices.IndexFunc(messages, func(m types.Message) bool { return m.Role == types.RoleTool && m.ToolCallID == p.interrupt.ID })
+		if p.call == nil || i < 0 {
+			return nil
+		}
+		answers[p.interrupt.ID] = Answer{Tool: &messages[i]}
+	}
+	if len(answers) > 0 {
+		t.pending = unseen
+	}
+	return answers
 }
 
 // Withdraw drops an open request the agent took back (it cancelled it, or went away).
