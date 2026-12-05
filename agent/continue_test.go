@@ -21,12 +21,14 @@ import (
 // continuedAgent's first turn calls the app's "pick" tool once; a turn prompted "next" calls nothing.
 type continuedAgent struct {
 	*parallelAgent
-	cancels atomic.Int32
-	next    atomic.Bool // the "next" prompt came
+	cancels   atomic.Int32
+	cancelled chan struct{} // gets one value per session/cancel
+	next      atomic.Bool   // the "next" prompt came
 }
 
 func (f *continuedAgent) Cancel(context.Context, acp.CancelNotification) error {
 	f.cancels.Add(1)
+	f.cancelled <- struct{}{}
 	return nil
 }
 
@@ -38,21 +40,15 @@ func (f *continuedAgent) Prompt(ctx context.Context, req acp.PromptRequest) (acp
 	return f.parallelAgent.Prompt(ctx, req)
 }
 
-// A thread continues once the next run's messages answer every pending frontend call, "a failure
-// is still an answer" (AG-UI 1.0, Frontend tools). react-ag-ui continues that way when the user
-// sends a message while a call is pending: it answers the call with an error and sends both in one
-// run (AgUiThreadController.ts append, cancelUnresolvedToolCalls). The waiting turn is cancelled
-// and the message is the next turn's prompt, as Zed starts a turn (acp_thread.rs run_turn:
-// request_cancellation, then the prompt); the history keeps the answer.
-func TestMessageWithAnswersContinuesThread(t *testing.T) {
-	fake := &continuedAgent{parallelAgent: &parallelAgent{calls: 1, called: map[string]bool{}, answers: map[string]string{}}}
+// pendingCall runs a turn up to its call of the app's tool: the agent, the bridge, the run's
+// input and the pending call's id.
+func pendingCall(ctx context.Context, t *testing.T) (*continuedAgent, *agent.Agent, types.RunAgentInput, string) {
+	t.Helper()
+	fake := &continuedAgent{cancelled: make(chan struct{}, 2), parallelAgent: &parallelAgent{calls: 1, called: map[string]bool{}, answers: map[string]string{}}}
 	clientIn, agentOut := io.Pipe()
 	agentIn, clientOut := io.Pipe()
-	defer clientIn.Close()
-	defer agentIn.Close()
+	t.Cleanup(func() { clientIn.Close(); agentIn.Close() })
 	fake.conn = acp.NewAgentSideConnection(fake, agentOut, agentIn)
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
 	a, err := agent.New(ctx, struct {
 		io.Reader
 		io.Writer
@@ -79,6 +75,20 @@ func TestMessageWithAnswersContinuesThread(t *testing.T) {
 	if call == "" {
 		t.Fatal("the run did not finish with the call pending")
 	}
+	return fake, a, in, call
+}
+
+// A thread continues once the next run's messages answer every pending frontend call, "a failure
+// is still an answer" (AG-UI 1.0, Frontend tools). react-ag-ui continues that way when the user
+// sends a message while a call is pending: it answers the call with an error and sends both in one
+// run (AgUiThreadController.ts append, cancelUnresolvedToolCalls). The waiting turn is cancelled
+// and the message is the next turn's prompt, as Zed starts a turn (acp_thread.rs run_turn:
+// request_cancellation, then the prompt); the history keeps the answer.
+func TestMessageWithAnswersContinuesThread(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	fake, a, in, call := pendingCall(ctx, t)
+	id := in.ThreadID
 
 	asked := types.Message{ID: "a1", Role: types.RoleAssistant, ToolCalls: []types.ToolCall{{ID: call, Type: "function", Function: types.FunctionCall{Name: "pick", Arguments: `{"n":1}`}}}}
 	next := types.Message{ID: "u2", Role: types.RoleUser, Content: "next"}
@@ -115,5 +125,25 @@ func TestMessageWithAnswersContinuesThread(t *testing.T) {
 	message := at(func(m agui.Message) bool { return m["id"] == "u2" })
 	if result < 0 || message < result {
 		t.Errorf("the history has the answer at %d and the message at %d, want the answer then the message: %v", result, message, th.Messages)
+	}
+}
+
+// The waiting turn is cancelled also when the client that sent the message has already left.
+func TestClientLeavesWhileTurnIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	fake, a, in, call := pendingCall(ctx, t)
+	in.RunID = "r2"
+	in.Messages = append(in.Messages,
+		types.Message{ID: "a1", Role: types.RoleAssistant, ToolCalls: []types.ToolCall{{ID: call, Type: "function", Function: types.FunctionCall{Name: "pick", Arguments: `{"n":1}`}}}},
+		types.Message{ID: call + ":tool", Role: types.RoleTool, ToolCallID: call, Content: "cancelled", Error: "cancelled"},
+		types.Message{ID: "u2", Role: types.RoleUser, Content: "next"})
+	gone, leave := context.WithCancel(ctx)
+	leave()
+	a.RunThread(gone, in.ThreadID, in) // its outcome depends on whether the turn ends before the bridge sees the client gone
+	select {
+	case <-fake.cancelled:
+	case <-ctx.Done():
+		t.Fatal("the waiting turn got no session/cancel")
 	}
 }

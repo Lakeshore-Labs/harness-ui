@@ -26,6 +26,7 @@ type Answer struct {
 }
 
 type pending struct {
+	shown      bool            // a run's end named it: the client knows of it
 	interrupt  types.Interrupt // ID only, for an app tool call
 	permission *acp.RequestPermissionRequest
 	form       *acp.CreateElicitationForm
@@ -352,6 +353,7 @@ func (t *Translator) interrupt() []events.Event {
 	var interrupts []types.Interrupt
 	var calls []string
 	for _, p := range t.pending {
+		p.shown = true
 		c := p.call
 		if c == nil {
 			interrupts = append(interrupts, p.interrupt)
@@ -386,13 +388,13 @@ func (t *Translator) interrupt() []events.Event {
 // Answered takes the open requests when the tool messages answer every one the client was shown:
 // a thread continues once the next run's messages answer each pending frontend call (AG-UI 1.0,
 // Frontend tools). With one left unanswered (a call without a tool message, a permission, an
-// elicitation) it takes none. A call that came after the run finished was never shown, so the
+// elicitation) it takes none. A request that came after the run finished was never shown, so the
 // client cannot answer it: it stays open for the turn's end to withdraw.
 func (t *Translator) Answered(messages []types.Message) map[string]Answer {
 	answers := map[string]Answer{}
 	var unseen []*pending
 	for _, p := range t.pending {
-		if p.call != nil && !p.call.shown {
+		if !p.shown {
 			unseen = append(unseen, p)
 			continue
 		}

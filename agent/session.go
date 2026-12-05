@@ -142,6 +142,7 @@ func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.
 					delete(s.asked, m.ToolCallID)
 				}
 				s.answers = append(s.answers, message(m))
+				delete(answers, m.ToolCallID) // a repeated tool message is not a second answer
 			}
 		}
 		ended := s.turnEnded
