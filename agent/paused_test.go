@@ -49,7 +49,7 @@ func TestTurnEndsWhilePaused(t *testing.T) {
 			interrupt = f.Outcome.Interrupts[0].ID
 		}
 	}
-	next, err := s.start(types.RunAgentInput{ThreadID: "t", RunID: "r2",
+	next, err := s.start(t.Context(), types.RunAgentInput{ThreadID: "t", RunID: "r2",
 		Resume: []types.ResumeEntry{{InterruptID: interrupt, Status: types.ResumeStatusResolved}}}, acp.PromptRequest{})
 	if err != nil {
 		t.Fatal(err)

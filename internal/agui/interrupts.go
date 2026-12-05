@@ -383,6 +383,23 @@ func (t *Translator) interrupt() []events.Event {
 	return out
 }
 
+// Answered takes the open requests when the tool messages answer every one of them: a thread
+// continues once the next run's messages answer each pending frontend call (AG-UI 1.0, Frontend
+// tools). With one left unanswered (a call without a tool message, a permission, an elicitation)
+// it takes none.
+func (t *Translator) Answered(messages []types.Message) map[string]Answer {
+	answers := map[string]Answer{}
+	for _, p := range t.pending {
+		i := slices.IndexFunc(messages, func(m types.Message) bool { return m.Role == types.RoleTool && m.ToolCallID == p.interrupt.ID })
+		if p.call == nil || i < 0 {
+			return nil
+		}
+		answers[p.interrupt.ID] = Answer{Tool: &messages[i]}
+	}
+	t.pending = nil
+	return answers
+}
+
 // Withdraw drops an open request the agent took back (it cancelled it, or went away).
 func (t *Translator) Withdraw(id string) {
 	if t.take(id, false) == nil {
