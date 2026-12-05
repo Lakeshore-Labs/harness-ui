@@ -15,7 +15,7 @@ import (
 // A turn that ends while its run waits for the user (cancelled during an approval) adds nothing
 // to that finished run's stream, and the thread's history still has all of it.
 func TestTurnEndsWhilePaused(t *testing.T) {
-	s := &session{tr: agui.New("s")}
+	s := &session{tr: agui.New("s"), stateWake: make(chan struct{})}
 	r := &run{id: "r1", wake: make(chan struct{})}
 	s.last = r
 	var all []events.Event // what the run's stream held before: the history's source
@@ -49,7 +49,7 @@ func TestTurnEndsWhilePaused(t *testing.T) {
 			interrupt = f.Outcome.Interrupts[0].ID
 		}
 	}
-	next, err := s.start(types.RunAgentInput{ThreadID: "t", RunID: "r2",
+	next, err := s.start(t.Context(), types.RunAgentInput{ThreadID: "t", RunID: "r2",
 		Resume: []types.ResumeEntry{{InterruptID: interrupt, Status: types.ResumeStatusResolved}}}, acp.PromptRequest{})
 	if err != nil {
 		t.Fatal(err)

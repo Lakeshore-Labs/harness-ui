@@ -383,6 +383,46 @@ func (t *Translator) interrupt() []events.Event {
 	return out
 }
 
+// AppCalls maps pending frontend call IDs to the names the client saw.
+type AppCalls map[string]string
+
+// PendingAppCalls returns the calls only if every pending request is an eligible frontend
+// call already shown to the client. A permission or an as-yet unseen request prevents recovery.
+func (t *Translator) PendingAppCalls(eligible func(string) bool) AppCalls {
+	if eligible == nil || t.Running() || len(t.pending) == 0 {
+		return nil
+	}
+	calls := AppCalls{}
+	for _, p := range t.pending {
+		if p.call == nil || !p.call.shown || !eligible(p.call.name) {
+			return nil
+		}
+		calls[p.interrupt.ID] = p.call.name
+	}
+	return calls
+}
+
+// SeenIn reports whether the incoming conversation includes every outstanding call from this turn.
+func (calls AppCalls) SeenIn(messages []types.Message) bool {
+	if len(calls) == 0 {
+		return false
+	}
+	remaining := maps.Clone(calls)
+	// Older turns can contain a call ID the agent reused in this one.
+	for i := len(messages) - 2; i >= 0; i-- {
+		m := messages[i]
+		if m.Role == types.RoleUser {
+			break
+		}
+		if m.Role == types.RoleAssistant {
+			for _, c := range m.ToolCalls {
+				delete(remaining, c.ID)
+			}
+		}
+	}
+	return len(remaining) == 0
+}
+
 // Withdraw drops an open request the agent took back (it cancelled it, or went away).
 func (t *Translator) Withdraw(id string) {
 	if t.take(id, false) == nil {

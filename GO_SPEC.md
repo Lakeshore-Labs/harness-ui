@@ -140,6 +140,8 @@ other errors are 503.
 | history | the events folded into AG-UI messages; `session/load`'s replay goes through the same translation | claude-09 |
 | minted ids | `<runId>-<n>` | the client's run ids are unique, so ids stay unique across restarts and output is reproducible |
 
+A host can mark frontend tools with `Options.InterruptibleAppTool`. If the client leaves before reporting one of those calls, the thread's state lists its ID and name in `waitingForAppTools`. A client restores its transcript without resuming the finished run, since executing the tool twice could repeat its effect. A new user message that includes the outstanding calls can cancel the old ACP turn and start the next one. An outstanding permission, elicitation, or other tool keeps its normal resume flow.
+
 Updates between runs (Pi greets before the first prompt) are held and translated at the next run's
 start.
 

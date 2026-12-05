@@ -49,7 +49,7 @@ import type {
   SessionConfigOption,
   ToolCallContent,
 } from "@agentclientprotocol/sdk/unstable";
-import { DurableHttpAgent, refusedUntilSignedIn, toRepository, toThreadMessages, type DurableThread, type DurableThreadSummary, type Opening } from "./durable-agent";
+import { DurableHttpAgent, refusedUntilSignedIn, shouldRejoin, toRepository, toThreadMessages, type DurableThread, type DurableThreadSummary, type Opening } from "./durable-agent";
 
 // Our backend also returns the session's AG-UI state with a thread, so the status
 // widgets (model, mode, usage) show on load instead of after the next run.
@@ -287,7 +287,7 @@ export function useAgentRuntime(options: AgentOptions) {
         const thread = await agent.getThread();
         if (!thread) return notFound();
         const repository = toRepository(thread);
-        if (thread.running) rejoin.current = { threadId: agent.threadId, parentId: repository.headId ?? null };
+        if (shouldRejoin(thread)) rejoin.current = { threadId: agent.threadId, parentId: repository.headId ?? null };
         return { ...repository, ...stateOf(thread) };
       },
       async append() {},
@@ -321,7 +321,7 @@ export function useAgentRuntime(options: AgentOptions) {
         const thread = await agent.getThread(id);
         if (!thread) return notFound();
         select(id);
-        return { messages: toThreadMessages(thread), unstable_resume: thread.running, ...stateOf(thread) };
+        return { messages: toThreadMessages(thread), unstable_resume: shouldRejoin(thread), ...stateOf(thread) };
       },
     }),
     [agent, call, failed, newThread, notFound, refreshThreads, select, threadId, threads, url],
@@ -453,6 +453,7 @@ export {
 // AG-UI shared state as the backend sends it: the session's ACP data, typed by ACP's own SDK
 // (the bridge sends ACP's values as they are), plus the context usage and title it keeps.
 export type AgentState = {
+  waitingForAppTools?: Record<string, string>; // outstanding frontend calls the next message can interrupt
   sessionId?: string; // the ACP session: sent back with every run, it continues that session
   configOptions?: SessionConfigOption[]; // model, effort, mode...
   usage?: { used: number; size: number; cost?: Cost | null } | null;

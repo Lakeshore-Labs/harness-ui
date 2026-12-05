@@ -59,6 +59,10 @@ type Options struct {
 	// AppTools names the MCP server under which the agent gets the app's own tools (AG-UI
 	// RunAgentInput.tools); the agent shows its tools by this name. Nil offers none.
 	AppTools *mcp.Implementation
+	// InterruptibleAppTool identifies frontend calls whose effect may already have happened
+	// when their client disconnects. Reconnecting displays their status. A subsequent user
+	// message that saw those calls can cancel the waiting turn and start another.
+	InterruptibleAppTool func(name string) bool
 	// Open is what the host decides for a session as it opens or reopens (session/new, load),
 	// called with that request's ctx (its values, not its cancellation). sessionID is "" for
 	// session/new, as the agent may call a server before session/new answers (MCP-over-ACP): a
@@ -291,7 +295,7 @@ func (a *Agent) run(ctx context.Context, id string, in types.RunAgentInput, stop
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.start(in, s.promptOf(in))
+	r, err := s.start(ctx, in, s.promptOf(in))
 	if err != nil {
 		return nil, err
 	}
@@ -326,6 +330,10 @@ func (a *Agent) Connect(ctx context.Context, threadID string) (iter.Seq[events.E
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.last == nil {
+		return nil, ErrNoRun
+	}
+	// A second client must not execute a frontend action already delivered to the first.
+	if len(s.tr.PendingAppCalls(s.interruptible)) > 0 {
 		return nil, ErrNoRun
 	}
 	return s.last.seq(ctx), nil
@@ -388,7 +396,7 @@ func (a *Agent) State(ctx context.Context, id string, o Open) (iter.Seq[events.E
 		var sent map[string]json.RawMessage
 		for {
 			s.mu.Lock()
-			state, wake, dropped := s.tr.Show(), s.stateWake, s.dropped
+			state, wake, dropped := s.show(), s.stateWake, s.dropped
 			s.mu.Unlock()
 			if dropped { // the next request opens the thread again: a page follows it anew
 				return
@@ -450,11 +458,12 @@ func (a *Agent) Thread(ctx context.Context, id string, o Open) (Thread, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := Thread{ID: id, Messages: append([]agui.Message{}, s.messages...), Running: s.prompting, State: s.tr.Show()}
+	t := Thread{ID: id, Messages: append([]agui.Message{}, s.messages...), Running: s.prompting, State: s.show()}
 	if s.last != nil {
 		if s.prompting {
 			t.RunID = &s.last.id
-		} else {
+		}
+		if !s.prompting || len(t.State.WaitingForAppTools) > 0 {
 			t.Messages = agui.Fold(t.Messages, s.last.events)
 		}
 	}
@@ -897,7 +906,7 @@ func (a *Agent) session(id acp.SessionId) *session {
 	defer a.mu.Unlock()
 	s := a.sessions[id]
 	if s == nil {
-		s = &session{id: id, conn: a.conn, tr: agui.New(id), asked: map[string]chan agui.Answer{}, stateWake: make(chan struct{})}
+		s = &session{id: id, conn: a.conn, interruptible: a.opts.InterruptibleAppTool, tr: agui.New(id), asked: map[string]chan agui.Answer{}, stateWake: make(chan struct{})}
 		a.sessions[id] = s
 	}
 	return s

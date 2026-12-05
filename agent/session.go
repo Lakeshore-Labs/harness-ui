@@ -34,20 +34,28 @@ type session struct {
 	loaded  sync.Once // the session is live: created here, or loaded from the harness
 	loadErr error
 
-	mu        sync.Mutex // orders the translator's input: updates, run start, run end
-	tr        *agui.Translator
-	messages  []agui.Message // the transcript before the last run
-	last      *run
-	prompting bool                        // an ACP turn is in progress
-	cancelled bool                        // Abort came before the prompt was sent
-	sent      bool                        // the turn's prompt is sent: an Abort now is session/cancel
-	asked     map[string]chan agui.Answer // agent requests waiting, by interrupt id
-	stateWake chan struct{}               // closed and replaced when the state may have changed
-	following int                         // state streams following it (a page that shows it)
-	dropped   bool                        // no longer live (closed or deleted): its state streams end
-	steering  int                         // steer requests the agent hasn't answered
-	held      []acp.SessionNotification   // updates that came meanwhile
-	restate   bool                        // the history grew after a run closed: the next run restates it
+	interruptible func(string) bool
+	turnDone      chan struct{} // closed when the ACP prompt returns
+	mu            sync.Mutex    // orders the translator's input: updates, run start, run end
+	tr            *agui.Translator
+	messages      []agui.Message // the transcript before the last run
+	last          *run
+	prompting     bool                        // an ACP turn is in progress
+	cancelled     bool                        // Abort came before the prompt was sent
+	sent          bool                        // the turn's prompt is sent: an Abort now is session/cancel
+	asked         map[string]chan agui.Answer // agent requests waiting, by interrupt id
+	stateWake     chan struct{}               // closed and replaced when the state may have changed
+	following     int                         // state streams following it (a page that shows it)
+	dropped       bool                        // no longer live (closed or deleted): its state streams end
+	steering      int                         // steer requests the agent hasn't answered
+	held          []acp.SessionNotification   // updates that came meanwhile
+	restate       bool                        // the history grew after a run closed: the next run restates it
+}
+
+func (s *session) show() agui.State {
+	state := s.tr.Show()
+	state.WaitingForAppTools = s.tr.PendingAppCalls(s.interruptible)
+	return state
 }
 
 // stateChanged wakes the state's readers (State). Called with s.mu held.
@@ -115,7 +123,7 @@ func snapshot(transcript []agui.Message) []events.Message {
 
 // start begins a run: it answers the requests the input resumes, and prompts if it brings a
 // new user message.
-func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run, error) {
+func (s *session) start(ctx context.Context, in types.RunAgentInput, prompt acp.PromptRequest) (*run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.drain()
@@ -123,7 +131,24 @@ func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run,
 		return nil, ErrBusy
 	}
 	if s.prompting && len(prompt.Prompt) > 0 {
-		return nil, ErrTurn
+		if !s.tr.PendingAppCalls(s.interruptible).SeenIn(in.Messages) {
+			return nil, ErrTurn
+		}
+		ended := s.turnDone
+		if err := s.cancel(ctx); err != nil {
+			return nil, err
+		}
+		s.mu.Unlock()
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			s.mu.Lock()
+			return nil, ctx.Err()
+		}
+		s.mu.Lock()
+		if s.turnDone != ended || s.prompting || s.tr.Running() {
+			return nil, ErrBusy
+		}
 	}
 	if err := s.offer(in.Tools); err != nil {
 		return nil, err
@@ -149,7 +174,8 @@ func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run,
 		out = slices.Insert(out, 2, restated(s.messages)...)
 		s.restate = false
 	}
-	s.emit(out)                   // after the results: a snapshot it carries has them
+	s.emit(out) // after the results: a snapshot it carries has them
+	s.stateChanged()
 	for _, e := range in.Resume { // AG-UI: a resume entry the agent did not raise (or no longer
 		// has: the turn ended meanwhile) is passed over with a warning, not failed
 		if _, ok := answers[e.InterruptID]; !ok {
@@ -186,6 +212,7 @@ func (s *session) start(in types.RunAgentInput, prompt acp.PromptRequest) (*run,
 		// the turn goes on; its prompt ends the run
 	case len(prompt.Prompt) > 0 || len(changes) > 0:
 		s.prompting = true
+		s.turnDone = make(chan struct{})
 		go s.prompt(changes, prompt)
 	default: // nothing new to send: the run only shows the session's state
 		s.emit(s.tr.Finish(acp.PromptResponse{StopReason: acp.StopReasonEndTurn}))
@@ -274,6 +301,8 @@ func (s *session) prompt(changes []agui.ConfigChange, prompt acp.PromptRequest) 
 	defer s.mu.Unlock()
 	s.drain() // the turn's last updates come before its end
 	s.prompting = false
+	close(s.turnDone)
+	s.stateChanged()
 	s.dismiss() // the turn is over: requests still waiting are moot
 	if err != nil {
 		s.emit(s.tr.Fail(err))
@@ -501,7 +530,13 @@ func (s *session) ask(ctx context.Context, open func() (string, []events.Event))
 	id, out := open()
 	ch := make(chan agui.Answer, 1)
 	s.asked[id] = ch
+	if len(out) > 0 && len(s.tr.PendingAppCalls(s.interruptible)) > 0 {
+		// The client can remain inside its next request if the upload of this result stalls.
+		// Give it the waiting state in the handoff itself, before RUN_FINISHED.
+		out = slices.Insert(out, len(out)-1, events.Event(events.NewStateSnapshotEvent(s.show())))
+	}
 	s.emit(out)
+	s.stateChanged()
 	s.mu.Unlock()
 	select {
 	case a, ok := <-ch:
@@ -510,6 +545,7 @@ func (s *session) ask(ctx context.Context, open func() (string, []events.Event))
 		s.mu.Lock()
 		delete(s.asked, id)
 		s.tr.Withdraw(id)
+		s.stateChanged()
 		s.mu.Unlock()
 		return agui.Answer{}, false
 	}

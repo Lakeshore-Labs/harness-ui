@@ -211,3 +211,70 @@ func parallelCalls(t *testing.T, calls int, gap time.Duration) {
 		t.Error("the turn's prompt did not return")
 	}
 }
+
+// The first prompt calls a frontend tool. A second prompt needs no tools.
+type interruptedAppAgent struct{ *parallelAgent }
+
+func (f *interruptedAppAgent) Cancel(context.Context, acp.CancelNotification) error { return nil }
+func (f *interruptedAppAgent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptResponse, error) {
+	if req.Prompt[0].Text.Text == "next" {
+		return acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
+	}
+	return f.parallelAgent.Prompt(ctx, req)
+}
+
+func TestNewMessageAfterLostAppResult(t *testing.T) {
+	fake := &interruptedAppAgent{&parallelAgent{calls: 1, called: map[string]bool{}, answers: map[string]string{}}}
+	clientIn, agentOut := io.Pipe()
+	agentIn, clientOut := io.Pipe()
+	defer clientIn.Close()
+	defer agentIn.Close()
+	fake.conn = acp.NewAgentSideConnection(fake, agentOut, agentIn)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	a, err := agent.New(ctx, struct {
+		io.Reader
+		io.Writer
+	}{clientIn, clientOut}, agent.Options{Cwd: "/", AppTools: &mcp.Implementation{Name: "web", Version: "test"}, InterruptibleAppTool: func(name string) bool { return name == "pick" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := []types.Tool{{Name: "pick", Parameters: map[string]any{"type": "object"}}}
+	id, err := a.NewThread(ctx, agent.Open{Tools: tools})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := types.RunAgentInput{ThreadID: id, RunID: "r1", Tools: tools, Messages: []types.Message{{ID: "u1", Role: types.RoleUser, Content: "pick"}}}
+	first, err := a.RunThread(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var callID string
+	for e := range first {
+		if e, ok := e.(*events.ToolCallStartEvent); ok && e.ToolCallName == "pick" {
+			callID = e.ToolCallID
+		}
+	}
+	if callID == "" {
+		t.Fatal("page never received the call")
+	}
+	if _, err := a.Connect(ctx, id); err != agent.ErrNoRun {
+		t.Fatalf("reconnecting would replay the page action: %v", err)
+	}
+	paused, err := a.Thread(ctx, id, agent.Open{})
+	if err != nil || !paused.Running || paused.State.WaitingForAppTools[callID] != "pick" {
+		t.Fatalf("restored thread missing the pending call: %+v, %v", paused, err)
+	}
+	in.RunID = "r2"
+	in.Messages = append(in.Messages, types.Message{ID: "a", Role: types.RoleAssistant, ToolCalls: []types.ToolCall{{ID: callID, Type: "function", Function: types.FunctionCall{Name: "pick", Arguments: "{}"}}}}, types.Message{ID: "u2", Role: types.RoleUser, Content: "next"})
+	next, err := a.RunThread(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range next {
+	}
+	th, err := a.Thread(ctx, id, agent.Open{})
+	if err != nil || th.Running || th.Messages[len(th.Messages)-1]["content"] != "next" {
+		t.Fatalf("next prompt did not complete: %+v, %v", th, err)
+	}
+}

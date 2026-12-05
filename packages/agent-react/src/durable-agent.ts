@@ -20,15 +20,20 @@ import {
 } from "@assistant-ui/react";
 import { fromAgUiMessages } from "@assistant-ui/react-ag-ui";
 import { AgentCapabilitiesSchema } from "@ag-ui/core/schemas";
-import { catchError, EMPTY, tap, throwError } from "rxjs";
+import { catchError, EMPTY, tap, throwError, timeout } from "rxjs";
 
 export type DurableThread = {
   id: string;
   messages: unknown[];
   running: boolean;
+  state?: { waitingForAppTools?: Record<string, string> };
   /** The thread's latest run. */
   runId: string | null;
 };
+
+// Loading history is enough when the previous page already received the outstanding tool call.
+export const shouldRejoin = (thread: DurableThread) =>
+  thread.running && !Object.keys(thread.state?.waitingForAppTools ?? {}).length;
 
 export type DurableThreadSummary = {
   id: string;
@@ -124,7 +129,18 @@ export class DurableHttpAgent extends HttpAgent {
     this.runId = input.runId;
     this.url = `${this.baseUrl}/threads/${encodeURIComponent(input.threadId)}/runs`;
     let started = false;
-    return super.run(input).pipe(
+    const last = input.messages.at(-1);
+    const pending = (input.state as DurableThread["state"])?.waitingForAppTools;
+    let stream = super.run(input);
+    // The server acknowledges an accepted run with RUN_STARTED before it calls the agent.
+    // A lost result upload must release the composer even if the connection stays open.
+    if (last?.role === "tool" && pending?.[last.toolCallId]) {
+      stream = stream.pipe(timeout({
+        first: 10_000,
+        with: () => throwError(() => new Error("The page tool result was not acknowledged. Send a message to continue.")),
+      }));
+    }
+    return stream.pipe(
       tap((event) => {
         started = true;
         if (event.type === "RUN_ERROR" && (event as { code?: string }).code === "auth_required") this.authRequired();

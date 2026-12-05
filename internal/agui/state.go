@@ -12,13 +12,14 @@ import (
 // State is the AG-UI state: the session's ACP data that the UI renders, as ACP types it.
 // Each run starts with a STATE_SNAPSHOT; changes during a run go out as STATE_DELTA.
 type State struct {
-	SessionID     acp.SessionId                    `json:"sessionId"`               // the ACP session: a client sends it back to continue it
-	ConfigOptions []acp.SessionConfigOption        `json:"configOptions,omitempty"` // model, effort, mode...
-	Usage         *Usage                           `json:"usage,omitempty"`
-	Plans         map[string]acp.PlanUpdateContent `json:"plans,omitempty"` // by plan id
-	SessionInfo   *SessionInfo                     `json:"sessionInfo,omitempty"`
-	Commands      []acp.AvailableCommand           `json:"commands,omitempty"`
-	Suggestions   []acp.PromptSuggestion           `json:"suggestions,omitempty"` // likely next prompts
+	WaitingForAppTools AppCalls                         `json:"waitingForAppTools,omitempty"`
+	SessionID          acp.SessionId                    `json:"sessionId"`               // the ACP session: a client sends it back to continue it
+	ConfigOptions      []acp.SessionConfigOption        `json:"configOptions,omitempty"` // model, effort, mode...
+	Usage              *Usage                           `json:"usage,omitempty"`
+	Plans              map[string]acp.PlanUpdateContent `json:"plans,omitempty"` // by plan id
+	SessionInfo        *SessionInfo                     `json:"sessionInfo,omitempty"`
+	Commands           []acp.AvailableCommand           `json:"commands,omitempty"`
+	Suggestions        []acp.PromptSuggestion           `json:"suggestions,omitempty"` // likely next prompts
 }
 
 // Usage is the context window: tokens used of size, and the session's cost so far.
