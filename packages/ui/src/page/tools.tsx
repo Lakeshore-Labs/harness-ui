@@ -53,7 +53,7 @@ const acted: Partial<Record<keyof typeof pageToolDefinitions, (a: Args) => strin
 
 export const pageTools: Toolkit = titled(
   Object.fromEntries(
-    Object.entries(pageToolDefinitions).map(([name, tool]) => [name, { ...tool, render: shown(tool.title, acted[name as keyof typeof acted]) }]),
+    Object.entries(pageToolDefinitions).map(([name, { title, ...tool }]) => [name, { ...tool, render: shown(title, acted[name as keyof typeof acted]) }]),
   ) as Toolkit,
 )
 

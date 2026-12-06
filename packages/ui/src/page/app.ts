@@ -1,4 +1,4 @@
-// The page tools (tools.tsx) offered from a framed page on its ext-apps App (MCP Apps, App-Provided
+// The page tools (definitions.ts) offered from a framed page on its ext-apps App (MCP Apps, App-Provided
 // Tools), for its host to list and call: the snapshot and its refs are the frame's own document.
 // Apart from tools.tsx so that only a framed page loads the MCP client, which ext-apps takes as a peer.
 import type { App } from "@modelcontextprotocol/ext-apps"
