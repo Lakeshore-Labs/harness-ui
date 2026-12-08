@@ -120,6 +120,8 @@ boolean, next to `ContextUsage`. The pickers never truncate: in a composer too n
 line, the toolbar is one line instead (attach, the menu, voice, send), and the menu holds every option and the
 context. That arrangement is also exported alone as `ComposerStatusCompact`, for a sidebar at any width. Each
 part is exported from `@harness-ui/ui`, so a slot of your own picks what it shows and where, from `useAgentState()`.
+`ConfigOptionPicker`, `ConfigOptionSwitch` and `AgentOptionsMenu` each take an `onChange(id, value)`, called with a
+choice the person makes in it after it is set: a host's way to remember one, such as the model for its next new chat.
 `ContextUsage` is a ring filled to the share of the context window used, opening onto `ContextDetails` (the counts
 and the cost); `<ContextUsage always />` draws it empty before the harness has reported any usage:
 

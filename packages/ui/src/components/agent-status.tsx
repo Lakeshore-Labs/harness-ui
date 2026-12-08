@@ -52,12 +52,23 @@ const groups = (o: Select): { name?: string; options: Choice[] }[] =>
     : [{ options: o.options as Choice[] }]
 const choices = (o: Select) => groups(o).flatMap((g) => g.options)
 
+/** Called with an option's id and the value the person chose for it, after it is set: a host's to remember. */
+export type OnOptionChange = (id: string, value: string | boolean) => void
+// The setter the pickers below call for a person's choice.
+function useChoose(onChange?: OnOptionChange) {
+  const setOption = useSetConfigOption()
+  return (id: string, value: string | boolean) => {
+    setOption(id, value)
+    onChange?.(id, value)
+  }
+}
+
 // A select's choices as the radio groups of a DropdownMenu, one per ACP group, as the Model Selector demo lists a
 // provider's models (model-selector default.tsx:105-123). `label` heads an ungrouped list.
-function ChoiceGroups({ option, label }: { option: Select; label?: string }) {
-  const setOption = useSetConfigOption()
+function ChoiceGroups({ option, label, onChange }: { option: Select; label?: string; onChange?: OnOptionChange }) {
+  const choose = useChoose(onChange)
   return (
-    <DropdownMenuRadioGroup onValueChange={(value) => setOption(option.id, String(value))} value={option.currentValue}>
+    <DropdownMenuRadioGroup onValueChange={(value) => choose(option.id, String(value))} value={option.currentValue}>
       {groups(option).map((group, i) => (
         <DropdownMenuGroup key={group.name ?? i}>
           {i > 0 ? <DropdownMenuSeparator /> : null}
@@ -81,7 +92,15 @@ const valueName = (o: Select) => choices(o).find((c) => c.value === o.currentVal
  * as the demo's effort picker; by default every option but the model is named. It never truncates: short of room,
  * the row it sits in wraps.
  */
-export function ConfigOptionPicker({ option, named = option.category !== "model" }: { option: Select; named?: boolean }) {
+export function ConfigOptionPicker({
+  option,
+  named = option.category !== "model",
+  onChange,
+}: {
+  option: Select
+  named?: boolean
+  onChange?: OnOptionChange
+}) {
   const current = valueName(option)
   return (
     <DropdownMenu>
@@ -91,15 +110,15 @@ export function ConfigOptionPicker({ option, named = option.category !== "model"
         <ChevronDownIcon aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-48">
-        <ChoiceGroups label={named ? option.name : undefined} option={option} />
+        <ChoiceGroups label={named ? option.name : undefined} onChange={onChange} option={option} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
 /** One ACP boolean option: a shadcn Switch labelled with the option's name, its description as the title. */
-export function ConfigOptionSwitch({ option }: { option: Toggle }) {
-  const setOption = useSetConfigOption()
+export function ConfigOptionSwitch({ option, onChange }: { option: Toggle; onChange?: OnOptionChange }) {
+  const setOption = useChoose(onChange)
   return (
     <label className="text-muted-foreground flex shrink-0 items-center gap-1.5 px-2 text-sm" title={option.description ?? undefined}>
       <Switch checked={option.currentValue} onCheckedChange={(on) => setOption(option.id, on)} size="sm" />
@@ -111,10 +130,18 @@ export function ConfigOptionSwitch({ option }: { option: Toggle }) {
 /**
  * Zed's "Agent Options" menu (agent_ui config_options.rs:356-453@b47d928): an icon button opening a menu headed
  * "Agent Options", each select a "Name: Value" submenu of its choices (ACP groups kept), each boolean a toggle item
- * checked at its end. `children` close the menu (the compact arrangement's context usage). Nothing when it has none.
+ * checked at its end. `onChange` is told each choice made in it. `children` close the menu (the compact arrangement's context usage). Nothing when it has none.
  */
-export function AgentOptionsMenu({ options, children }: { options: SessionConfigOption[]; children?: ReactNode }) {
-  const setOption = useSetConfigOption()
+export function AgentOptionsMenu({
+  options,
+  children,
+  onChange,
+}: {
+  options: SessionConfigOption[]
+  children?: ReactNode
+  onChange?: OnOptionChange
+}) {
+  const setOption = useChoose(onChange)
   if (!options.length && !children) return null
   return (
     <DropdownMenu>
@@ -133,7 +160,7 @@ export function AgentOptionsMenu({ options, children }: { options: SessionConfig
                   {o.name}: {valueName(o)}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-48">
-                  <ChoiceGroups option={o} />
+                  <ChoiceGroups onChange={onChange} option={o} />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : (

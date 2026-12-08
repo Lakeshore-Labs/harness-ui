@@ -5,6 +5,7 @@ export { AgentProvider, type AgentProviderProps, useAgent } from "./components/a
 export { AgentThread } from "./components/agent-thread"
 // The composer's status (Thread's ComposerExtra slot) and the parts a host's own slot composes it from.
 export { AgentOptionsMenu, ComposerStatus, ComposerStatusCompact, ConfigOptionPicker, ConfigOptionSwitch, ContextDetails, ContextUsage } from "./components/agent-status"
+export type { OnOptionChange } from "./components/agent-status"
 export { ThreadList } from "./components/assistant-ui/elements/thread-list.aui"
 export { AssistantModal, type AssistantModalProps } from "./components/assistant-ui/elements/assistant-modal.aui"
 export { AssistantSidebar } from "./components/assistant-ui/elements/assistant-sidebar.aui"
