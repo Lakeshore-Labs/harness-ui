@@ -188,3 +188,20 @@ the others don't.
 Optional voice input and playback (`@harness-ui/voice` and `@harness-ui/voice-elevenlabs`) support
 both dictation/TTS through the chat's own model and ElevenLabs' hosted voice agent (`?voice=agent`).
 See [packages/voice/README.md](../packages/voice/README.md).
+
+## Orb
+
+`@harness-ui/orb` draws the chat as an orb instead of a thread: the prompt under it, the conversation above it, short
+answers as captions, and the approvals and questions harness-ui's thread shows. It is drawn inside `AgentProvider`,
+in a positioned box the host gives it, with `@harness-ui/orb/orb.css` after harness-ui's stylesheet.
+
+```tsx
+import { Orb, Swarm } from "@harness-ui/orb"
+
+<Orb name="Assistant" form={Swarm} docked={windowOpen} />
+```
+
+The host decides its shape (`form`: `Glass`, the default, `Swarm`, `Ripple`, `Rings`, `Solids`, `Stars`, `Threads`,
+or any component taking `FormProps`), whether it is `docked` in a corner, where its menu is drawn (`container`), what
+the menu offers (`options`, else the agent's own; `children` for the host's own rows), the call (`voice`, else none),
+and the apps offered before a conversation (`apps`).

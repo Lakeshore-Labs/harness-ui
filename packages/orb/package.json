@@ -1,0 +1,46 @@
+{
+  "name": "@harness-ui/orb",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./orb.css": "./src/orb.css"
+  },
+  "dependencies": {
+    "lucide-react": "^1.77.0",
+    "motion": "^14.0.0"
+  },
+  "devDependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@eslint/js": "^10",
+    "@harness-ui/react": "workspace:*",
+    "@harness-ui/ui": "workspace:*",
+    "@harness-ui/voice": "workspace:*",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17",
+    "react": "^19.3.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.73.0"
+  },
+  "peerDependencies": {
+    "@assistant-ui/react": "^0.15.37",
+    "@harness-ui/react": "*",
+    "@harness-ui/ui": "*",
+    "@harness-ui/voice": "*",
+    "@types/react": "^19",
+    "react": "^19"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}
