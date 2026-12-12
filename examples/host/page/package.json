@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.37",
+    "@assistant-ui/react": "^0.15.40",
     "@base-ui/react": "^1.9.0",
     "@harness-ui/react": "workspace:*",
     "@harness-ui/ui": "workspace:*",
