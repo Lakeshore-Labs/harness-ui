@@ -6,7 +6,7 @@
 // - ?voice=agent: ElevenLabs' hosted agent talks with you and relays to the chat (ElevenLabsVoice); the host's
 //   GET /voice/token answers with its conversation token as ElevenLabs sends it ({token}).
 import type { ReactNode } from "react"
-import { DictationVoice, VoiceCall, VoiceOrb, voiceStore } from "@harness-ui/voice"
+import { DictationVoice, getVoiceSession, startRealtimeSession, stopRealtimeSession, VoiceCall, VoiceOrb, voiceHooks, voiceStore } from "@harness-ui/voice"
 import { ElevenLabsVoice } from "@harness-ui/voice-elevenlabs"
 import { CommitStrategy, ElevenLabsScribeAdapter } from "@harness-ui/voice-elevenlabs/scribe"
 import { ElevenLabsSpeechAdapter } from "@harness-ui/voice-elevenlabs/speech"
@@ -44,3 +44,17 @@ export default function Voice({ children }: { children?: ReactNode }) {
 }
 
 export { VoiceOrb }
+
+// The orb's call (?layout=orb): its menu starts and ends it as VoiceCall's own button does, the VoiceCall drawn hidden.
+export const orbVoice = {
+  call: <Voice />,
+  start() {
+    voiceHooks.onVoiceStarted()
+    void startRealtimeSession(credentials)
+  },
+  end() {
+    void stopRealtimeSession()
+    voiceHooks.onVoiceStopped()
+  },
+  stopSpeaking: () => getVoiceSession()?.stopSpeaking?.(),
+}

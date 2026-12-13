@@ -10,8 +10,8 @@ go run ./cmd/harness-ui -cwd dev/workspace -- dev/node_modules/.bin/claude-agent
 pnpm --filter web dev                                 # the UI with hot reload; proxies /agent to :8100
 ```
 
-Open the address Vite prints: the full-page chat. `?layout=sidebar` and `?layout=modal` show
-the same chat as a sidebar and as a modal in a page of your own.
+Open the address Vite prints: the full-page chat. `?layout=sidebar`, `?layout=modal` and `?layout=orb` show
+the same chat as a sidebar, as a modal and as the orb (`@harness-ui/orb`) in a page of your own.
 
 ```sh
 make test                                             # Go tests, typecheck, lint, package tests, and browser checks
