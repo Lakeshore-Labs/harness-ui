@@ -97,12 +97,12 @@ const SHORT = 240
  * a chat launcher does; what rises over it opens away from that corner. */
 export type Corner = "br" | "bl" | "tr" | "tl"
 const CORNERS: Corner[] = ["br", "bl", "tr", "tl"]
-const savedCorner = (key: string): Corner => {
+const savedCorner = (key: string, first: Corner): Corner => {
   try {
     const c = localStorage.getItem(key) as Corner | null
-    return c && CORNERS.includes(c) ? c : "br"
+    return c && CORNERS.includes(c) ? c : first
   } catch {
-    return "br"
+    return first
   }
 }
 // Away from the corner: up from a bottom corner, down from a top one, along the orb's side; with another orb stacked
@@ -129,6 +129,8 @@ export type OrbProps = {
   docked?: boolean
   /** Where the docked orb's corner is kept, in localStorage, once it is dragged to another. */
   spotKey?: string
+  /** The corner the docked orb rests in until it is dragged to another; bottom-right when none. */
+  defaultCorner?: Corner
   /** Where the menu is drawn; the body when none. */
   container?: HTMLElement
   /** The options the menu shows; the agent's own when none. */
@@ -158,6 +160,7 @@ function OrbChat({
   form: Form = Glass,
   docked = false,
   spotKey = "harness-ui.orb-spot",
+  defaultCorner = "br",
   container,
   options,
   voice,
@@ -184,7 +187,7 @@ function OrbChat({
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
-  const [corner, setCorner] = useState(() => savedCorner(spotKey))
+  const [corner, setCorner] = useState(() => savedCorner(spotKey, defaultCorner))
   const dragging = useDragControls()
   // Past the other orbs docked in this corner (OrbLayer), along its edge.
   const cluster = useRef<HTMLDivElement>(null)
