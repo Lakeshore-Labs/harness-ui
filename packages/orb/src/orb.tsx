@@ -31,7 +31,7 @@ import {
 } from "@harness-ui/ui"
 import { ComposerAttachments } from "@harness-ui/ui/components/assistant-ui/elements/attachment.aui"
 import { ComposerQuotePreview } from "@harness-ui/ui/components/assistant-ui/elements/quote.aui"
-import { getVoiceSession, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
+import { getVoiceSession, spokenText, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
 import { animate, stagger } from "motion"
 import { motion, useDragControls } from "motion/react"
 import {
@@ -92,6 +92,9 @@ function useAnswer() {
 }
 // An answer this long or shorter is a caption; a longer one opens the conversation.
 const SHORT = 240
+// A caption is plain text: an answer with markdown (a list, bold, code, a table, more than one paragraph) opens the
+// conversation, where it is drawn as the thread draws it. Markdown is what the voice's spokenText takes away.
+const plain = (text: string) => spokenText(text) === text
 
 /** The corner of its box the docked orb rests in: dropped, it snaps to the nearest, as a picture-in-picture window or
  * a chat launcher does; what rises over it opens away from that corner. */
@@ -183,7 +186,7 @@ function OrbChat({
     expanded = !!last && expandedAt === last
   const answer = useAnswer()
   const caption =
-    captions && !!answer && answer.length <= SHORT && !error && !expanded && !folded
+    captions && !!answer && answer.length <= SHORT && plain(answer) && !error && !expanded && !folded
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
