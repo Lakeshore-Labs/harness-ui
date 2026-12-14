@@ -41,6 +41,7 @@ type Agent struct {
 	init  acp.InitializeResponse
 
 	mu       sync.Mutex
+	web      httpTools // the app's tools over HTTP, for an agent that has no MCP-over-ACP
 	sessions map[acp.SessionId]*session
 	parents  map[acp.SessionId]acp.SessionId                                                                   // each child session (ACP subagent) the agent announced, to its parent
 	apps     map[acp.McpServerAcpId]*appTools                                                                  // the sessions' app tools servers
@@ -131,6 +132,7 @@ func New(ctx context.Context, stream io.ReadWriter, opts Options) (*Agent, error
 		apps := slices.Collect(maps.Values(a.apps))
 		a.mu.Unlock()
 		a.drop(apps...)
+		a.web.close()
 	}()
 	caps := acp.ClientCapabilities{
 		Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}, Url: &acp.ElicitationUrlCapabilities{}},
@@ -790,10 +792,13 @@ func (a *Agent) app(ctx context.Context, sessionID string, session func() *sessi
 		}
 	}
 	if !a.acp {
-		for _, cs := range host.Servers { // the agent cannot reach them
+		for _, cs := range host.Servers { // the agent cannot reach them: their calls name their session over ACP
 			cs.Close()
 		}
-		return nil, nil, a.opts.MCPServers, host.SystemPrompt, nil
+		// An agent that reaches MCP servers over HTTP gets the app's tools there.
+		if !a.init.AgentCapabilities.McpCapabilities.Http || a.opts.AppTools == nil {
+			return nil, nil, a.opts.MCPServers, host.SystemPrompt, nil
+		}
 	}
 	servers := slices.Clip(a.opts.MCPServers)
 	var app *appTools
@@ -807,6 +812,14 @@ func (a *Agent) app(ctx context.Context, sessionID string, session func() *sessi
 			panic(err)
 		}
 		a.add(app)
+		if !a.acp {
+			s, err := a.web.add(app)
+			if err != nil {
+				a.drop(app)
+				return nil, nil, nil, nil, err
+			}
+			return app, nil, append(servers, s), host.SystemPrompt, nil
+		}
 		servers = append(servers, app.server())
 	}
 	upstreams := host.Servers

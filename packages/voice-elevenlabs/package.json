@@ -20,7 +20,7 @@
     "@ricky0123/vad-web": "0.0.31"
   },
   "devDependencies": {
-    "@assistant-ui/react": "^0.15.37",
+    "@assistant-ui/react": "^0.15.40",
     "@elevenlabs/cli": "1.14.2",
     "@eslint/js": "^10",
     "@harness-ui/voice": "workspace:*",
@@ -33,7 +33,7 @@
     "typescript-eslint": "^8.73.0"
   },
   "peerDependencies": {
-    "@assistant-ui/react": "^0.15.37",
+    "@assistant-ui/react": "^0.15.40",
     "@harness-ui/voice": "*",
     "@types/react": "^19",
     "react": "^19"

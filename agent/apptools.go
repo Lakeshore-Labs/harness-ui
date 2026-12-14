@@ -35,6 +35,7 @@ type appTools struct {
 	offered map[string]string                     // the tools offered: name -> the AG-UI tool as JSON
 
 	upstream *mcp.ClientSession // a session's own server (Session.Servers) this serves, if any
+	path     string             // where it is served over HTTP (httpTools), "" over ACP
 	session  func() *session    // the session it serves, nil while session/new is open
 	tools    []*mcp.Tool        // its tools, as it last listed them (under mu)
 	relisted sync.Mutex         // orders relists
@@ -84,6 +85,9 @@ func newAppTools(id acp.McpServerAcpId, impl *mcp.Implementation, instructions s
 
 // close ends the server: its connection, so its reader returns, and the upstream it serves.
 func (a *appTools) close() {
+	for _, ss := range slices.Collect(a.srv.Sessions()) { // over HTTP: the agent's sessions with it
+		ss.Close()
+	}
 	a.conn.Close()
 	if a.upstream != nil {
 		upstreams.Delete(a.upstream)

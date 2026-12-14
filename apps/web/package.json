@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.37",
+    "@assistant-ui/react": "^0.15.40",
     "@harness-ui/orb": "workspace:*",
     "@harness-ui/react": "workspace:*",
     "@harness-ui/ui": "workspace:*",

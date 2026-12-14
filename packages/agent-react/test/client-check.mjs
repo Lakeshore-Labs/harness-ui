@@ -374,8 +374,8 @@ if (threadId) {
   // And each message's text, where the two threads have the same message.
   const text = (m) => m.parts.filter((p) => p.type === "text").map((p) => p.text).join("")
   for (const m of live) {
-    const r = reloaded.find((x) => x.id === m.id)
-    if (r && text(r) !== text(m)) failures.push(`live != reloaded text: ${m.role} ${label(m.id)}: ${JSON.stringify(text(m).slice(0, 120))} live, ${JSON.stringify(text(r).slice(0, 120))} reloaded`)
+    const r = reloaded.find((x) => (x.aguiId ?? x.id) === (m.aguiId ?? m.id))
+    if (r && text(r) !== text(m)) failures.push(`live != reloaded text: ${m.role} ${label(m.aguiId ?? m.id)}: ${JSON.stringify(text(m).slice(0, 120))} live, ${JSON.stringify(text(r).slice(0, 120))} reloaded`)
   }
   if (MODE.startsWith("drop-")) {
     // The answer is whole, and done. (The replayed harness answers at once, so the run has ended by

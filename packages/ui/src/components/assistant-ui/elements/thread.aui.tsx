@@ -219,11 +219,16 @@ export const Thread: FC<ThreadProps> = ({
   const isEmpty = useAuiState(isNewChatView);
 
   return (
-    <ThreadComponentsContext.Provider value={components}>
+    <ThreadComponentsProvider components={components}>
       <ThreadRoot isEmpty={isEmpty} autoFocus={autoFocus} />
-    </ThreadComponentsContext.Provider>
+    </ThreadComponentsProvider>
   );
 };
+
+// Edited: the slots, for a host that lays the thread out itself from its parts (ThreadMessage, ComposerSend).
+export const ThreadComponentsProvider: FC<PropsWithChildren<{ components: ThreadComponents }>> = ({ components, children }) => (
+  <ThreadComponentsContext.Provider value={components}>{children}</ThreadComponentsContext.Provider>
+);
 
 const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
   isEmpty,
@@ -299,7 +304,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
   );
 };
 
-const ThreadMessage: FC = () => {
+// Edited: exported, a message as the thread draws it, for a host's own ThreadPrimitive.Messages.
+export const ThreadMessage: FC = () => {
   const { AssistantMessage: AssistantMessageComponent = AssistantMessage } =
     useContext(ThreadComponentsContext);
   const role = useAuiState((s) => s.message.role);
@@ -327,7 +333,7 @@ const nextFocusable = (start: Element) => {
   return null;
 };
 
-const ThreadLoadEarlier: FC = () => {
+export const ThreadLoadEarlier: FC = () => { // Edited: exported, as ThreadMessage
   const visible = useAuiState(
     (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
   );
@@ -480,7 +486,28 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
 };
 
 const ComposerAction: FC = () => {
-  const { ComposerExtra, ComposerVoice } = useContext(ThreadComponentsContext);
+  const { ComposerExtra } = useContext(ThreadComponentsContext);
+  return (
+    // Edited: the row is a container (`@container/composer`), so the extra slot can choose its arrangement by the
+    // composer's width (ComposerStatus); it wraps, and the slot's parts are its own flex items (`contents`), so a line
+    // of pickers can sit above the buttons. The actions (voice, dictate, send) stay together at the end.
+    <InputGroupAddon align="block-end" className="aui-composer-action-wrapper @container/composer flex-wrap gap-1.5">
+      <ComposerAddAttachment />
+      {ComposerExtra ? (
+        <div className="aui-composer-action-start contents">
+          <ComposerExtra />
+        </div>
+      ) : null}
+      <div className="aui-composer-action-end ms-auto flex shrink-0 items-center gap-1.5">
+        <ComposerSend />
+      </div>
+    </InputGroupAddon>
+  );
+};
+
+// Edited: the composer's trailing actions (dictate, Send or Resume, Stop), exported for a host's own composer.
+export const ComposerSend: FC = () => {
+  const { ComposerVoice } = useContext(ThreadComponentsContext);
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     (s) =>
@@ -527,21 +554,10 @@ const ComposerAction: FC = () => {
   );
 
   return (
-    // Edited: the row is a container (`@container/composer`), so the extra slot can choose its arrangement by the
-    // composer's width (ComposerStatus); it wraps, and the slot's parts are its own flex items (`contents`), so a line
-    // of pickers can sit above the buttons. The actions (voice, dictate, send) stay together at the end.
-    <InputGroupAddon align="block-end" className="aui-composer-action-wrapper @container/composer flex-wrap gap-1.5">
-      <ComposerAddAttachment />
-      {ComposerExtra ? (
-        <div className="aui-composer-action-start contents">
-          <ComposerExtra />
-        </div>
-      ) : null}
-      <div className="aui-composer-action-end ms-auto flex shrink-0 items-center gap-1.5">
-        {ComposerVoice ? <ComposerVoice>{actions}</ComposerVoice> : actions}
-        {cancel}
-      </div>
-    </InputGroupAddon>
+    <>
+      {ComposerVoice ? <ComposerVoice>{actions}</ComposerVoice> : actions}
+      {cancel}
+    </>
   );
 };
 

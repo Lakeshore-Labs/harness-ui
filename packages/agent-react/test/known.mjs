@@ -1,13 +1,16 @@
 // What the client replays check (replay.test.mjs on AG-UI's spec streams, client-check.mjs on our
-// bridge's traffic, live), and what react-ag-ui 0.1.11 itself gets wrong: where it gives a live
+// bridge's traffic, live), and what react-ag-ui 0.1.15 itself gets wrong: where it gives a live
 // thread that differs from the one it restores, or renames a message, for streams that follow
 // AG-UI. Lines are the installed build's (node_modules/@assistant-ui/react-ag-ui/dist); quotes are
-// 0.1.11's source comments (its source maps) and CHANGELOG. The checks expect exactly these, keyed
+// its source comments (its source maps) and CHANGELOG. The checks expect exactly these, keyed
 // by scenario, so they go red when one changes or a new one appears.
 
 export const shape = (messages) =>
   messages.map((m) => ({
     id: m.id,
+    // Since react-ag-ui 0.1.12 (#10736) a message created on the page keeps its id when the agent
+    // names it, and the agent's id is here; a message created under the agent's id has none.
+    ...(m.metadata?.custom?.agui?.messageId && { aguiId: m.metadata.custom.agui.messageId }),
     role: m.role,
     parts: (Array.isArray(m.content) ? m.content : []).map((p) => ({
       type: p.type,
@@ -67,7 +70,7 @@ export function stableIds(snapshots, label = (id) => id) {
   return [...problems]
 }
 
-// The live and reloaded threads compared: message ids, roles, which message holds each tool call
+// The live and reloaded threads compared: message ids (the agent's, which a reload restores), roles, which message holds each tool call
 // and activity, and the MCP app a call shows (its server and resource, which its view's requests
 // name). A notice is left out: ACP's notice is "information for the user that is not
 // part of session history" (GO_SPEC), so it shows live and is not restored.
@@ -75,7 +78,7 @@ export function stableIds(snapshots, label = (id) => id) {
 const brief = (t, label = (id) => id) =>
   t.map(
     (m) =>
-      `${m.role} ${label(m.id)}${m.parts
+      `${m.role} ${label(m.aguiId ?? m.id)}${m.parts
         .filter(
           (p) =>
             p.toolCallId ||
@@ -96,8 +99,8 @@ export function sameThread(live, reloaded, label) {
 const emptyRun =
   "a run with no assistant message of its own (only an interrupt, only a tool result, or stopped) " +
   "keeps the assistant placeholder react-ag-ui inserts under an optimistic id (CHANGELOG 0.0.30: " +
-  "'inserts the assistant placeholder under an optimistic id'; AgUiThreadController.js:1780, " +
-  "ensureAssistant), which gets a client-only id at the run's end (:1991-1993); AG-UI has no such " +
+  "'inserts the assistant placeholder under an optimistic id'; AgUiThreadController.js:1160, " +
+  "ensureAssistant), which keeps its id when the run ends (:1986; CHANGELOG 0.1.12, #10734); AG-UI has no such " +
   "message (an interrupt is a run outcome, a TOOL_CALL_RESULT a tool message of its own), so the " +
   "restored thread hasn't it"
 const activityFirst =
@@ -105,14 +108,14 @@ const activityFirst =
   "(CHANGELOG 0.0.30: 'the first time RunAggregator observes one (on TEXT_MESSAGE_START, " +
   "TEXT_MESSAGE_CONTENT, TEXT_MESSAGE_END, or TOOL_CALL_START.parentMessageId)'), and shows an " +
   "activity inside the run's assistant message, so a run whose first event is an activity shows it " +
-  "under the placeholder, renamed at the first id; restored, its import puts an activity in the last " +
-  "assistant message before it, past the user's message (conversions.js:932-934), though its source " +
-  "says 'A surface belongs to the turn that painted it'. AG-UI's activity is a message of its own " +
+  "under the placeholder, which keeps its id when the agent names it (CHANGELOG 0.1.12, #10736); " +
+  "restored, its import puts an activity in the last assistant message before it, past the user's " +
+  "message (snapshot-records.js:119-130). AG-UI's activity is a message of its own " +
   "(spec 1.0 events/activity.mdx)"
 const activityReplaced =
   "AG-UI 1.0: 'A snapshot for an existing activity replaces its content' (events/activity.mdx), " +
   "and messages accumulate across runs (events/state.mdx); react-ag-ui looks the activity up only " +
-  "in the current run's messages (run-aggregator.js:168 buffers, :213 ownerForActivity) and adds a " +
+  "in the current run's messages (run-message-routing.js:13, ownerForActivity) and adds a " +
   "copy to the current message, so live the earlier card keeps its old content and the update shows " +
   "beside it until a reload, which shows one updated card"
 const parentAfterReasoning =
@@ -120,7 +123,7 @@ const parentAfterReasoning =
   "belongs to the assistant record that follows it, which is the binding the export writes and the " +
   "one the reference integrations read back'), so a call after reasoning names a new message; live, " +
   "react-ag-ui keeps a call naming another parent in the message it is streaming " +
-  "(run-aggregator.js:194, ownerForMessage), restored it is in that message. pi-02's plain run also " +
+  "(run-aggregator.js:114, ownerForMessage), restored it is in that message. pi-02's plain run also " +
   "has an interrupt-only run (emptyRun)"
 const toolActivityOrder =
   "AG-UI's assistant message holds its tool calls in one array (toolCalls) and an activity is a " +
@@ -128,13 +131,19 @@ const toolActivityOrder =
   "activities; live, react-ag-ui adds each part as it comes, a call's activity right after it. " +
   "acp:tool renders nothing of its own (the call's line reads it by toolCallId), so the order shows nowhere"
 const unparentedSubagent =
-  "react-ag-ui 0.1.11 nests a subagent only under its spawning tool call (SUBAGENT_STARTED.parentToolCallId, " +
-  "run-aggregator.ts:1525); Claude's foreground Agent has none (ACP links a call to a child only by {type: " +
+  "react-ag-ui nests a subagent only under its spawning tool call (SUBAGENT_STARTED.parentToolCallId; " +
+  "run-message-routing.js:10, ownerForSubagent, falls back to the current message); Claude's foreground Agent has none (ACP links a call to a child only by {type: " +
   "\"session\"} content). Live it folds the child's tool call and text into the parent's assistant message " +
   "(reproduced on a minimal AG-UI stream, no bridge); restored, fromAgUiMessages makes the child's messages " +
   "top-level. The threads differ, but the page doesn't: ui's subagent card (subagents.tsx) takes the child's " +
   "parts out of either shape and draws them in one card, as Zed's does; packages/ui/scripts/subagent-check.mjs " +
   "checks it on claude-37, live and reopened"
+const rejoinImport =
+  "a stream that breaks mid-answer is taken over by reading the thread again and importing it " +
+  "(index.ts, as assistant-ui's durable example did before it moved to Assistant Cloud's run leases, " +
+  "#11251). Since react-ag-ui 0.1.12 the answer's message keeps the id the page gave it and holds the " +
+  "agent's in metadata.custom.agui.messageId (CHANGELOG 0.1.12, #10736); the import brings it under " +
+  "the agent's id, so its row remounts once. The answer is whole and complete either way (client-check's drop checks)"
 export const KNOWN = {
   // Our bridge's traffic, live (client-check.mjs). The run named runN is the client's Nth.
   "pi-04-app-tool": {
@@ -194,33 +203,14 @@ export const KNOWN = {
   "claude-40-subagent-stop": {
     reason: `${unparentedSubagent}; and ${toolActivityOrder}`,
     failures: [
-      "stable ids: tool call toolu_019UY8znsX5uD2qUtPDFoxxx moved from message <optimistic> to <client>",
-      "stable ids: tool call toolu_01VRYJnEPiUk1WN1stvhnrB5 moved from message <optimistic> to <client>",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:subagent)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:session_message)",
-      "stable ids: message <optimistic> renamed to <client> (its tool-call toolu_019UY8znsX5uD2qUtPDFoxxx)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:terminal)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:tool)",
-      "stable ids: message <optimistic> renamed to <client> (its text)",
-      "stable ids: message <optimistic> renamed to <client> (its tool-call toolu_01VRYJnEPiUk1WN1stvhnrB5)",
       "live != reloaded: live thread:\n    user <client>\n    assistant <client> [agui-activity/acp:subagent] [agui-activity/acp:session_message] [agui-activity/acp:session_message] [toolu_019UY8znsX5uD2qUtPDFoxxx] [agui-activity/acp:terminal] [agui-activity/acp:tool] [toolu_01VRYJnEPiUk1WN1stvhnrB5] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n  reloaded thread:\n    user <client>\n    assistant <client> [agui-activity/acp:subagent] [agui-activity/acp:session_message] [agui-activity/acp:session_message]\n    assistant toolu_019UY8znsX5uD2qUtPDFoxxx-message [toolu_019UY8znsX5uD2qUtPDFoxxx] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run1-2 [toolu_01VRYJnEPiUk1WN1stvhnrB5] [agui-activity/acp:terminal] [agui-activity/acp:tool]",
     ],
   },
   "claude-37-subagent-approval": {
     reason: unparentedSubagent,
     failures: [
-      "stable ids: tool call toolu_017DybnzUJuYkCM2KeEiBUym moved from message <optimistic> to <client>",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:subagent)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:session_message)",
-      "stable ids: message <optimistic> renamed to <client> (its tool-call toolu_017DybnzUJuYkCM2KeEiBUym)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:terminal)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:tool)",
-      "stable ids: message <optimistic> renamed to run2-3 (its data agui-activity/acp:subagent)",
-      "stable ids: message <optimistic> renamed to run2-3 (its data agui-activity/acp:terminal)",
-      "stable ids: message <optimistic> renamed to run2-3 (its text)",
-      "stable ids: message <optimistic> renamed to run2-3 (its data agui-activity/acp:session_message)",
       "live != reloaded: live thread:\n    user <client>\n    assistant <client> [agui-activity/acp:subagent] [agui-activity/acp:session_message] [agui-activity/acp:session_message] [toolu_017DybnzUJuYkCM2KeEiBUym] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-3 [agui-activity/acp:subagent] [agui-activity/acp:terminal] [agui-activity/acp:session_message]\n  reloaded thread:\n    user <client>\n    assistant <client> [agui-activity/acp:subagent] [agui-activity/acp:session_message] [agui-activity/acp:session_message]\n    assistant toolu_017DybnzUJuYkCM2KeEiBUym-message [toolu_017DybnzUJuYkCM2KeEiBUym] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2 [agui-activity/acp:session_message]\n    assistant run2-3",
-      "live != reloaded text: assistant run2-3: \"The command succeeded with no error output. It created `sub-check/` and an empty `sub-check/done.txt` in `/work/harness-\" live, \"The subagent reported that the command succeeded with no errors, creating `sub-check/` and an empty `sub-check/done.txt`\" reloaded"
+      "live != reloaded text: assistant run2-3: \"The command succeeded with no error output. It created `sub-check/` and an empty `sub-check/done.txt` in `/work/harness-\" live, \"The subagent reported that the command succeeded with no errors, creating `sub-check/` and an empty `sub-check/done.txt`\" reloaded",
     ],
   },
   "claude-29-file-changes": {
@@ -253,47 +243,28 @@ export const KNOWN = {
       "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01Si5tDCrPZit9R23xB5hLgZ-message [toolu_01Si5tDCrPZit9R23xB5hLgZ] [agui-activity/acp:tool] [toolu_013WBjK7XBJbE4qqhn4uCXpF] [agui-activity/acp:tool]\n    assistant toolu_01MZ9hdCe37qaDp4wFNBFjSd-message [toolu_01MZ9hdCe37qaDp4wFNBFjSd] [agui-activity/acp:tool]\n    assistant <client>\n    assistant run4-2\n  reloaded thread:\n    user <client>\n    assistant toolu_01Si5tDCrPZit9R23xB5hLgZ-message [toolu_01Si5tDCrPZit9R23xB5hLgZ] [toolu_013WBjK7XBJbE4qqhn4uCXpF] [agui-activity/acp:tool] [agui-activity/acp:tool]\n    assistant toolu_01MZ9hdCe37qaDp4wFNBFjSd-message [toolu_01MZ9hdCe37qaDp4wFNBFjSd] [agui-activity/acp:tool]\n    assistant run4-2",
     ],
   },
-  "claude-15-compact-suggest": {
-    reason: activityFirst,
-    failures: [
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:compaction)",
-    ],
-  },
-  "pi-08-compact-reload": {
-    reason:
-      `${activityFirst}; and the first run opens on reasoning, which is no event react-ag-ui adopts ` +
-      "an id from (the same CHANGELOG line), so it is shown under the placeholder too, renamed at the text's id",
-    failures: [
-      "stable ids: message <optimistic> renamed to run1-2 (its reasoning)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:compaction)",
-    ],
-  },
   "claude-33-deny-terminal": {
     reason: `${activityFirst}; and ${activityReplaced}`,
     failures: [
-      "stable ids: message <optimistic> renamed to run2-2 (its data agui-activity/acp:terminal)",
       "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01VKoDg3PrMctoVtvar1KpbP-message [toolu_01VKoDg3PrMctoVtvar1KpbP] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2 [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant toolu_01VKoDg3PrMctoVtvar1KpbP-message [toolu_01VKoDg3PrMctoVtvar1KpbP] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2",
     ],
   },
   "claude-36-stop-terminal": {
     reason: `${activityFirst}; and ${activityReplaced}`,
     failures: [
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:terminal)",
-      "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01NuKfphUddJN3BatPKJ2md2-message [toolu_01NuKfphUddJN3BatPKJ2md2] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant <client> [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant toolu_01NuKfphUddJN3BatPKJ2md2-message [toolu_01NuKfphUddJN3BatPKJ2md2] [agui-activity/acp:terminal] [agui-activity/acp:tool]"
+      "live != reloaded: live thread:\n    user <client>\n    assistant toolu_01NuKfphUddJN3BatPKJ2md2-message [toolu_01NuKfphUddJN3BatPKJ2md2] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant <client> [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant toolu_01NuKfphUddJN3BatPKJ2md2-message [toolu_01NuKfphUddJN3BatPKJ2md2] [agui-activity/acp:terminal] [agui-activity/acp:tool]",
     ],
   },
   "codex-02-approve": {
     reason: `${activityFirst}; and ${activityReplaced}`,
     failures: [
-      "stable ids: message <optimistic> renamed to run2-2 (its data agui-activity/acp:terminal)",
-      "live != reloaded: live thread:\n    user <client>\n    assistant run1-1 [exec-18e5e68e-2690-44ef-8769-a33837fe3a1f] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2 [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant run1-1 [exec-18e5e68e-2690-44ef-8769-a33837fe3a1f] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2"
+      "live != reloaded: live thread:\n    user <client>\n    assistant run1-1 [exec-18e5e68e-2690-44ef-8769-a33837fe3a1f] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2 [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant run1-1 [exec-18e5e68e-2690-44ef-8769-a33837fe3a1f] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant run2-2",
     ],
   },
   "codex-03-deny": {
     reason: activityFirst,
     failures: [
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:terminal)",
-      "live != reloaded: live thread:\n    user <client>\n    assistant run1-1 [exec-56c6bb17-fa03-4149-884d-5e31c006ef8e] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant <client> [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant run1-1 [exec-56c6bb17-fa03-4149-884d-5e31c006ef8e] [agui-activity/acp:terminal] [agui-activity/acp:tool]"
+      "live != reloaded: live thread:\n    user <client>\n    assistant run1-1 [exec-56c6bb17-fa03-4149-884d-5e31c006ef8e] [agui-activity/acp:terminal] [agui-activity/acp:tool]\n    assistant <client> [agui-activity/acp:terminal]\n  reloaded thread:\n    user <client>\n    assistant run1-1 [exec-56c6bb17-fa03-4149-884d-5e31c006ef8e] [agui-activity/acp:terminal] [agui-activity/acp:tool]",
     ],
   },
   "pi-02-ask": {
@@ -302,17 +273,28 @@ export const KNOWN = {
       "live != reloaded: live thread:\n    user <client>\n    assistant run1-1 [call_3797428905296870258] [agui-activity/acp:tool]\n    assistant <client>\n    assistant run3-2\n  reloaded thread:\n    user <client>\n    assistant run1-1\n    assistant call_3797428905296870258-message [call_3797428905296870258] [agui-activity/acp:tool]\n    assistant run3-2",
     ],
   },
-  "scripted-notice-suggestion": {
-    reason: activityFirst,
-    failures: [
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:compaction)",
-      "stable ids: message <optimistic> renamed to <client> (its data agui-activity/acp:notice)",
-    ],
-  },
   "scripted-url-elicitation": {
     reason: emptyRun,
     failures: [
       "live != reloaded: live thread:\n    user <client>\n    assistant <client>\n    assistant run2-1\n  reloaded thread:\n    user <client>\n    assistant run2-1"
+    ],
+  },
+  "claude-01-basic (drop-error)": {
+    reason: rejoinImport,
+    failures: [
+      "stable ids: tool call toolu_01XkJXJQamWFSNSwznY4XpRx moved from message <client> to toolu_01XkJXJQamWFSNSwznY4XpRx-message",
+      "stable ids: message <client> renamed to toolu_01XkJXJQamWFSNSwznY4XpRx-message (its tool-call toolu_01XkJXJQamWFSNSwznY4XpRx)",
+      "stable ids: message <client> renamed to toolu_01XkJXJQamWFSNSwznY4XpRx-message (its data agui-activity/acp:tool)",
+      "stable ids: message <client> renamed to run1-2 (its text)",
+    ],
+  },
+  "claude-01-basic (drop-end)": {
+    reason: rejoinImport,
+    failures: [
+      "stable ids: tool call toolu_01XkJXJQamWFSNSwznY4XpRx moved from message <client> to toolu_01XkJXJQamWFSNSwznY4XpRx-message",
+      "stable ids: message <client> renamed to toolu_01XkJXJQamWFSNSwznY4XpRx-message (its tool-call toolu_01XkJXJQamWFSNSwznY4XpRx)",
+      "stable ids: message <client> renamed to toolu_01XkJXJQamWFSNSwznY4XpRx-message (its data agui-activity/acp:tool)",
+      "stable ids: message <client> renamed to run1-2 (its text)",
     ],
   },
   // AG-UI's spec streams (replay.test.mjs).
