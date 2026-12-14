@@ -32,6 +32,8 @@ try {
   await page.route(/\/agent[ab]\//, (route) => {
     const path = new URL(route.request().url()).pathname.slice("/agenta".length)
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
+    // Thread t1 is there, with nothing in it yet.
+    if (path === "/threads/t1") return json({ messages: [], running: false })
     return path === "/threads" ? json([]) : json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
   })
   await page.goto("about:blank")
@@ -42,17 +44,21 @@ try {
     const React = cjs(await import("/@id/react"))
     const { createRoot } = cjs(await import("/@id/react-dom/client"))
     const { flushSync } = cjs(await import("/@id/react-dom"))
-    const { AgentProvider } = await import(`/@fs${ui}/index.ts`)
+    const { AgentProvider, useAgent } = await import(`/@fs${ui}/index.ts`)
     const { VoiceCall, registerVoiceSession, voiceStore } = await import(`/@fs${voice}/index.ts`)
     // A provider's session, the page's, which takes a call for either thread; it connects at once.
     let ends = 0
     registerVoiceSession({
-      startSession: async () => (voiceStore.getState().setRealtimeStatus("connected"), "c"),
-      endSession: async () => (ends++, voiceStore.getState().setRealtimeStatus("disconnected")),
+      startSession: async (_config, call) => (call.status("connected"), "c"),
+      endSession: async () => void ends++,
       sendTextMessage() {}, sendContextualUpdate() {}, setMicMuted() {}, setAudioMuted() {},
     })
     const h = React.createElement
-    const chat = (name) => h("div", { id: name }, h(AgentProvider, { url: `/agent${name}` }, h(VoiceCall, { credentials: async () => ({}) })))
+    // Each chat's agent, to switch its thread; the first is opened on thread t1.
+    const agents = {}
+    const Grab = ({ name }) => ((agents[name] = useAgent()), null)
+    const chat = (name) =>
+      h("div", { id: name }, h(AgentProvider, { url: `/agent${name}`, threadId: name === "a" ? "t1" : undefined }, h(Grab, { name }), h(VoiceCall, { credentials: async () => ({}) })))
     flushSync(() => createRoot(document.getElementById("root")).render(h(React.Fragment, null, chat("a"), chat("b"))))
     const wait = () => new Promise((r) => setTimeout(r, 100))
     // Which of the two shows the call's controls (in a call), and which its start button.
@@ -63,11 +69,20 @@ try {
     const inA = shown()
     document.querySelector("#b button").click()
     await wait()
-    return { before, inA, inB: shown(), ends }
+    const inB = shown()
+    const endsAtB = ends
+    // Back to the first chat's call, then another thread opened in it: the call was t1's, so it ends.
+    document.querySelector("#a button").click()
+    await wait()
+    const again = shown()
+    await agents.a.runtime.threads.switchToNewThread()
+    await wait()
+    return { before, inA, inB, ends: endsAtB, again, switched: shown(), call: voiceStore.getState().realtimeStatus }
   }, { ui: resolve(ui, "src"), voice: resolve(ui, "../voice/src") })
   check("two chats, no call: both offer one", got.before.join() === "start,start", got)
   check("a call started in the first chat is that chat's: the other still offers one", got.inA.join() === "call,start", got)
   check("a call started in the second ends the first's: one call on the page", got.inB.join() === "start,call" && got.ends === 1, got)
+  check("another thread opened in a chat ends that chat's call, which was the first thread's", got.again.join() === "call,start" && got.switched.join() === "start,start" && got.call === "disconnected", got)
 } finally {
   await browser.close()
   vite.kill()
