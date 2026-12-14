@@ -28,8 +28,10 @@ export function dictationCall({
   maxSentences?: number
 }): () => void {
   const composer = thread.composer
-  // The call this session is in, which it reports to, while it is in one.
+  // The call this session is in, which it reports to, while it is in one; and whether its chat has gone (a start
+  // still pending then goes no further).
   let call: CallHandle | null = null
+  let disposed = false
   const setRealtimeStatus = (status: "connecting" | "connected" | "disconnected") => call?.status(status)
   const setRealtimeMode = (mode: "idle" | "agent-speaking" | "user-speaking") => call?.mode(mode)
   let active = false
@@ -88,7 +90,11 @@ export function dictationCall({
     })
   }
 
-  const send = (text: string) => sendToThread(thread, steer, text)
+  // A steer refused after this call ended (or the thread changed and ended it) sends nothing.
+  const send = (text: string) => {
+    const during = call
+    sendToThread(thread, steer, text, () => during !== null && call === during && during.live())
+  }
 
   const listen = () => {
     const dictating = dictation.listen()
@@ -135,6 +141,10 @@ export function dictationCall({
 
   const session: VoiceSession = {
     async startSession(_config, handle) {
+      if (disposed) {
+        handle.status("disconnected")
+        return null
+      }
       call = handle
       active = true
       before = new Set(thread.getState().messages.map((m) => m.id))
@@ -238,6 +248,7 @@ export function dictationCall({
   })
 
   return () => {
+    disposed = true
     unregister()
     offThread()
     clearInterval(working)

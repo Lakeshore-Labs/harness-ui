@@ -40,21 +40,28 @@ let pageSession: VoiceSession | null = null
 const threadSessions = new Map<object, VoiceSession>()
 const sessionFor = (thread: CallThread) => threadSessions.get(thread.id) ?? pageSession
 
-// The call: its thread, its session, and the prompts waiting for a pause (Happy's pendingPrompts, voiceHooks.ts:12,
-// a call's own here, so none outlives it).
-type Call = { thread: CallThread; session: VoiceSession; prompts: string[] }
+// The call: its thread, its session, the prompts waiting for a pause (Happy's pendingPrompts, voiceHooks.ts:12, a
+// call's own here, so none outlives it), and whether another start or a stop has taken over from it.
+type Call = { thread: CallThread; session: VoiceSession; prompts: string[]; replaced: boolean; started: boolean }
 let call: Call | null = null
 
 const ended = { realtimeStatus: "disconnected", realtimeMode: "idle", thread: null } as const
 
 function handle(c: Call): CallHandle {
   return {
+    live: () => call === c,
     status(status) {
       if (call !== c) return
       if (status === "disconnected" || status === "error") {
         call = null
         voiceStore.setState({ ...ended, realtimeStatus: status })
       } else voiceStore.setState(status === "connecting" ? { realtimeStatus: status, micMuted: false } : { realtimeStatus: status })
+    },
+    failed(error) {
+      if (call !== c) return
+      couldNotStart(error)
+      call = null
+      voiceStore.setState(ended)
     },
     mode(mode) {
       if (call !== c) return
@@ -66,44 +73,62 @@ function handle(c: Call): CallHandle {
 }
 
 // RealtimeSession.ts:28-157, a call for a thread; the credentials are the host's (Happy's fetchVoiceCredentials, :73).
-// The call on, any thread's, ends first: one microphone, one call. A call ended or replaced while it starts goes no
-// further.
+// The new call is the call at once, so a stop or a newer start that comes while it waits takes over from it; the call
+// it replaces ends first (one microphone, one call). A call replaced while it starts goes no further.
 export async function startRealtimeSession(credentials: () => Promise<VoiceSessionConfig>, thread: CallThread): Promise<string | null> {
   const session = sessionFor(thread)
   if (!session) {
     console.warn("No voice session registered")
     return null
   }
-  await stopRealtimeSession()
-  const c: Call = { thread, session, prompts: [] }
+  const before = call
+  const c: Call = { thread, session, prompts: [], replaced: false, started: false }
   call = c
   // Show connecting state immediately so the user sees feedback
   voiceStore.setState({ realtimeStatus: "connecting", realtimeMode: "idle", thread, micMuted: false })
+  if (before) await end(before)
+  if (call !== c) return null
   try {
     const config = await credentials()
     if (call !== c) return null
+    c.started = true
     return await session.startSession(config, handle(c))
   } catch (error) {
-    if (call !== c) return null
-    console.error("Failed to start realtime session:", error)
-    toast.error("Voice chat couldn't start", { description: error instanceof Error ? error.message : String(error) })
-    call = null
-    voiceStore.setState(ended)
+    if (c.replaced) return null
+    couldNotStart(error)
+    if (call === c) {
+      call = null
+      voiceStore.setState(ended)
+    }
     return null
   }
 }
 
-// RealtimeSession.ts:159-174: ends the call on, whichever thread's. What its session says after is dropped.
-export async function stopRealtimeSession() {
-  const c = call
-  if (!c) return
-  call = null
-  voiceStore.setState(ended)
+function couldNotStart(error: unknown) {
+  console.error("Failed to start realtime session:", error)
+  toast.error("Voice chat couldn't start", { description: error instanceof Error ? error.message : String(error) })
+}
+
+// Ends a call that has been taken over from: what its session says after is dropped. One whose session was never
+// started has nothing to end (and its session may be the one the next call takes).
+async function end(c: Call) {
+  c.replaced = true
+  if (!c.started) return
   try {
     await c.session.endSession()
   } catch (error) {
     console.error("Failed to stop realtime session:", error)
   }
+}
+
+// RealtimeSession.ts:159-174: ends the call on, whichever thread's, or, given one (currentCall), only that call.
+// What its session says after is dropped.
+export async function stopRealtimeSession(only?: object) {
+  const c = call
+  if (!c || (only && c !== only)) return
+  call = null
+  voiceStore.setState(ended)
+  await end(c)
 }
 
 // RealtimeSession.ts:176-189: the page's session, or with a thread's id, that thread's own. Returns what unregisters it.
@@ -118,6 +143,9 @@ export function registerVoiceSession(session: VoiceSession, threadId?: object) {
   pageSession = session
   return () => void (pageSession === session && (pageSession = null))
 }
+
+/** The call on, as a token to tell it from a later one (stopRealtimeSession(only), a late send's check). */
+export const currentCall = (): object | null => call
 
 /** The call's session while one is on; else the session a call for the thread would take, or with no thread the page's. */
 export function getVoiceSession(thread?: CallThread): VoiceSession | null {
