@@ -90,10 +90,12 @@ export function dictationCall({
     })
   }
 
-  // A steer refused after this call ended (or the thread changed and ended it) sends nothing.
+  // Words go only while the call is on its own conversation (CallHandle.live): not once it has ended or another
+  // thread is open, also when a steer comes back refused.
   const send = (text: string) => {
     const during = call
-    sendToThread(thread, steer, text, () => during !== null && call === during && during.live())
+    const live = () => during !== null && call === during && during.live()
+    if (live()) sendToThread(thread, steer, text, live)
   }
 
   const listen = () => {
