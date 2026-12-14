@@ -5,7 +5,7 @@
 // systemPrompt replaces it for the call (the agent must allow the prompt override).
 import { useLayoutEffect, useRef } from "react"
 import { ConversationProvider, useConversation } from "@elevenlabs/react"
-import { type CallHandle, registerVoiceSession, type VoiceSession, type VoiceSessionConfig } from "@harness-ui/voice"
+import { type CallHandle, registerVoiceSession, type VoiceSession, type VoiceSessionConfig, voiceStore } from "@harness-ui/voice"
 
 
 // VAD state for user speech detection
@@ -87,10 +87,13 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
     const overrides = config.systemPrompt ? { agent: { prompt: { prompt: config.systemPrompt } } } : undefined
     // conversationToken (WebRTC JWT from server) or agentId (bypass mode); WebRTC as the token selects it in
     // @elevenlabs/client 1.37.1 (dist/utils/ConnectionFactory.js:26-28), said outright.
+    // The call's chosen microphone (the Mic Selector's), which the SDK's WebRTC connection publishes
+    // (@elevenlabs/client VoiceSessionSetup.js:38, WebRTCConnection.js:252).
+    const inputDeviceId = voiceStore.getState().micDeviceId
     this.conversation.startSession(
       config.conversationToken
-        ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides, ...callbacks }
-        : { agentId: config.agentId!, connectionType: "webrtc", overrides, ...callbacks },
+        ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides, inputDeviceId, ...callbacks }
+        : { agentId: config.agentId!, connectionType: "webrtc", overrides, inputDeviceId, ...callbacks },
     )
     return null
   }
@@ -124,6 +127,15 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
   // assistant-ui's ElevenLabs example (elevenlabs-voice-adapter.ts@8227544:28-31)
   getVolume(): number {
     return this.conversation ? Math.max(this.conversation.getInputVolume(), this.conversation.getOutputVolume()) : 0
+  }
+
+  // Another microphone during the call: the SDK's changeInputDevice, which over WebRTC changes the device alone
+  // (@elevenlabs/client WebRTCConnection.js:78-91).
+  setInputDevice(deviceId: string | undefined): void {
+    if (!deviceId) return // the browser's default: kept until the next call
+    this.conversation?.changeInputDevice({ inputDeviceId: deviceId }).catch((error: unknown) => {
+      console.warn("Realtime voice: the microphone wasn't changed:", error)
+    })
   }
 
   // @elevenlabs/react 1.23.1's own (dist/conversation/useConversation.d.ts:23,36).
