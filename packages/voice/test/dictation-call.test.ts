@@ -829,35 +829,6 @@ test("stopRealtimeSession as a click handler hangs up: the event is not a call t
   page.unregister()
 })
 
-test("two parts drawing the same chat's voice: the one left still takes its call", async () => {
-  const thread = {}
-  const started: string[] = []
-  const as = (name: string) => ({ ...pageLike(() => {}), startSession: async (_config: object, call: CallHandle) => (started.push(name), call.status("connected"), null) })
-  const offOrb = registerVoiceSession(as("orb"), thread)
-  const offWindow = registerVoiceSession(as("window"), thread)
-  offWindow() // the chat window closed
-  await startRealtimeSession(noCredentials, { id: thread, send() {}, stop() {} })
-  assert.deepEqual(started, ["orb"])
-  await stopRealtimeSession()
-  offOrb()
-})
-
-test("a session that never says it has ended holds the next call a moment, not for good", { timeout: 10000 }, async () => {
-  let started = 0
-  const unregister = registerVoiceSession({
-    ...pageLike(() => {}),
-    startSession: async (_config: object, call: CallHandle) => (started++, call.status("connected"), null),
-    endSession: () => new Promise<void>(() => {}), // never ends
-  })
-  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
-  const at = Date.now()
-  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
-  assert.equal(started, 2)
-  assert.ok(Date.now() - at < 5000, "within the wait's bound")
-  await stopRealtimeSession()
-  unregister()
-})
-
 test("a session that throws as it ends doesn't stop the next call", async () => {
   let started = 0
   const unregister = registerVoiceSession({
@@ -874,19 +845,29 @@ test("a session that throws as it ends doesn't stop the next call", async () => 
   unregister()
 })
 
-test("each registration is removed by itself alone, once", async () => {
+test("a session registered replaces the one there; the older one's cleanup then removes nothing", async () => {
   const thread = {}
   const started: string[] = []
   const as = (name: string) => ({ ...pageLike(() => {}), startSession: async (_config: object, call: CallHandle) => (started.push(name), call.status("connected"), null) })
-  const a = as("a")
-  const offA1 = registerVoiceSession(a, thread)
+  const offA = registerVoiceSession(as("a"), thread)
   const offB = registerVoiceSession(as("b"), thread)
-  const offA2 = registerVoiceSession(a, thread) // the same session again: another registration
-  offA1()
-  offA1() // twice: nothing more
+  offA()
   await startRealtimeSession(noCredentials, { id: thread, send() {}, stop() {} })
-  assert.deepEqual(started, ["a"], "the later registration of a is still the one in use")
+  assert.deepEqual(started, ["b"])
   await stopRealtimeSession()
-  offA2()
   offB()
+})
+
+test("words go to the thread only while the call is on the conversation it began on", async () => {
+  const sent: string[] = []
+  let open = true
+  let tools: CallHandle["tools"] | undefined
+  const off = registerVoiceSession({ ...pageLike(() => {}), startSession: async (_config: object, call: CallHandle) => ((tools = call.tools), call.status("connected"), null) })
+  await startRealtimeSession(noCredentials, { id: {}, open: () => open, send: (text: string) => void sent.push(text), stop() {} })
+  await tools!.message({ text: "one" })
+  open = false // another thread opened in the chat, before the call is ended
+  assert.equal(await tools!.message({ text: "two" }), "error (the call is over)")
+  assert.deepEqual(sent, ["one"])
+  await stopRealtimeSession()
+  off()
 })

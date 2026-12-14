@@ -73,8 +73,10 @@ try {
       second = setOn
       return on ? h("span", { id: "a2" }, h(VoiceCall, { credentials: async () => ({}) })) : null
     }
+    // The first chat's view is drawn afresh for each thread (a host's key={threadKey}): a call must not carry over.
+    const Keyed = () => h(VoiceCall, { key: useAgent().threadKey, credentials: async () => ({}) })
     const chat = (name) =>
-      h("div", { id: name }, h(AgentProvider, { url: `/agent${name}`, threadId: name === "a" ? "t1" : undefined }, h(Grab, { name }), h(VoiceCall, { credentials: async () => ({}) }), name === "a" && h(Second)))
+      h("div", { id: name }, h(AgentProvider, { url: `/agent${name}`, threadId: name === "a" ? "t1" : undefined }, h(Grab, { name }), name === "a" ? h(Keyed) : h(VoiceCall, { credentials: async () => ({}) }), name === "a" && h(Second)))
     flushSync(() => createRoot(document.getElementById("root")).render(h(React.Fragment, null, chat("a"), chat("b"))))
     const wait = () => new Promise((r) => setTimeout(r, 100))
     // Which of the two shows the call's controls (in a call), and which its start button.

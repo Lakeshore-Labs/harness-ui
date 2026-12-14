@@ -43,14 +43,21 @@ export interface VoiceSession {
 // assistant-ui's (its DictationAdapter.Session has no pause); a session without it is listened to throughout.
 export type PausableDictation = { pause?(paused: boolean): void }
 
-// The thread a call is for: Happy's call is for a session (its tools take a sessionId, realtimeClientTools.ts@b5acacf:20-44);
-// here a thread, by an id that names it (its runtime), and its composer's actions, which the voice agent's tools use.
+// The thread a call is for: Happy's call is for a session, by its id (realtimeClientTools.ts@b5acacf:20-44, its
+// sessionId); here a chat's thread: the chat (its runtime), whether the conversation the call began on is still the
+// one open in it (agent-react's threadKey, taken when the call began), and its composer's actions, which the voice
+// agent's tools use. Words go to the thread only while it is still open.
 export type CallThread = {
   id: object
+  // Whether the conversation the call began on is still the chat's open one; unset, always.
+  open?: () => boolean
   // Sends the person's words, as the composer sends them: into the running turn, else a new one.
   send: (text: string) => void
   // The composer's Stop.
   stop: () => void
+  // Tells the call of its thread's runs (Happy's onMessages and onPermissionRequested, for its session); returns what
+  // stops it. Unset, the call is told nothing.
+  watch?: (hooks: { runEnded: (text: string) => void; inputNeeded: () => void }) => () => void
 }
 
 export type ConversationStatus = "disconnected" | "connecting" | "connected"
