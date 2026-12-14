@@ -1,6 +1,6 @@
 // A voice chat on the open thread, in the composer as ChatGPT's: a start button, then the in-call controls. Mount
 // inside AgentProvider (it uses the thread's runtime) with a provider's session mounted somewhere on the page.
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { MicIcon, MicOffIcon, Volume2Icon, VolumeXIcon, XIcon } from "lucide-react"
 import { useAgent } from "@harness-ui/ui/components/agent-provider"
 import { TooltipIconButton } from "@harness-ui/ui/components/assistant-ui/elements/tooltip-icon-button"
@@ -14,14 +14,70 @@ import {
 } from "@harness-ui/ui/components/mic-selector"
 import { Persona, type PersonaState, type PersonaVariant } from "@harness-ui/ui/components/persona"
 import { cn } from "@harness-ui/ui/lib/utils"
-import { registerThread, sendToThread } from "./client-tools"
+import { sendToThread } from "./client-tools"
 import { voiceHooks } from "./hooks"
 import { getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
-import type { VoiceSessionConfig } from "./types"
+import type { CallThread, VoiceSessionConfig } from "./types"
 
 // The orb's colour: Persona draws glint, halo, obsidian and command in --persona-ink (the theme's foreground by
 // default); the voice's own, so it reads as live against a neutral theme.
 const ink = "[--persona-ink:var(--color-indigo-500)] dark:[--persona-ink:var(--color-indigo-400)]"
+
+/** The call as this thread (the AgentProvider it is drawn in) has it: how to start one for it and end it, and its state
+ *  as this thread sees it. A page has one call; started here while another thread has it, that call ends first. Draw
+ *  it once per thread: it also tells the call of this thread's runs, and ends the call when it goes. */
+export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
+  const { runtime, steer } = useAgent()
+  // Read when the words are sent, so a new steer doesn't make a new thread for the call.
+  const steerRef = useRef(steer)
+  useLayoutEffect(() => {
+    steerRef.current = steer
+  }, [steer])
+  // The voice's tools are the composer's actions: `message` sends as it does (agent-queue.tsx:45-57), into the running
+  // turn (ACP steering), else a new turn; `stop` is its Stop (the thread's cancelRun, ACP session/cancel).
+  const thread = useMemo<CallThread>(
+    () => ({
+      id: runtime.thread,
+      send: (text) => sendToThread(runtime.thread, (t) => steerRef.current(t), text),
+      stop: () => runtime.thread.cancelRun(),
+    }),
+    [runtime],
+  )
+
+  // A run's end, as agent-react watches it (src/index.ts:350-358): isRunning goes false. It stopped for the
+  // person when its last message waits on an interrupt (react-ag-ui AgUiThreadController.ts@0.1.11:911-922, the
+  // status RUN_FINISHED's interrupt outcome leaves); waiting on page tools, react-ag-ui runs them and goes on.
+  useEffect(() => {
+    let wasRunning = runtime.thread.getState().isRunning
+    return runtime.thread.subscribe(() => {
+      const { isRunning, messages } = runtime.thread.getState()
+      const last = messages.at(-1)
+      // Only this thread's call hears of its runs.
+      if (wasRunning && !isRunning && last?.role === "assistant" && ours(runtime.thread)) {
+        if (last.status?.type === "requires-action" && last.status.reason === "interrupt") voiceHooks.onInputNeeded()
+        else if (last.status?.type === "complete" || last.status?.type === "incomplete")
+          voiceHooks.onRunEnded(last.content.findLast((p) => p.type === "text")?.text ?? "")
+      }
+      wasRunning = isRunning
+    })
+  }, [runtime])
+
+  // A call outlives nothing that shows it: unmounted mid-call (the thread or page goes), its call ends, as the End
+  // button ends it. Another thread's call, or none, is left alone.
+  useEffect(
+    () => () => {
+      const { realtimeStatus } = voiceStore.getState()
+      if (ours(runtime.thread) && (realtimeStatus === "connecting" || realtimeStatus === "connected")) end()
+    },
+    [runtime],
+  )
+
+  const start = () => {
+    voiceHooks.onVoiceStarted()
+    void startRealtimeSession(credentials, thread)
+  }
+  return { start, end, ...useCallState() }
+}
 
 export function VoiceCall({
   credentials,
@@ -35,48 +91,7 @@ export function VoiceCall({
   // The composer's own actions (dictate, send), shown beside the start button and replaced during a call.
   children?: ReactNode
 }) {
-  const { runtime, steer } = useAgent()
-
-  // The voice's tools are the composer's actions: `message` sends as it does (agent-queue.tsx:45-57), into the running
-  // turn (ACP steering), else a new turn; `stop` is its Stop (the thread's cancelRun, ACP session/cancel).
-  useEffect(
-    () => registerThread({ send: (text) => sendToThread(runtime.thread, steer, text), stop: () => runtime.thread.cancelRun() }),
-    [runtime, steer],
-  )
-
-  // A run's end, as agent-react watches it (src/index.ts:350-358): isRunning goes false. It stopped for the
-  // person when its last message waits on an interrupt (react-ag-ui AgUiThreadController.ts@0.1.11:911-922, the
-  // status RUN_FINISHED's interrupt outcome leaves); waiting on page tools, react-ag-ui runs them and goes on.
-  useEffect(() => {
-    let wasRunning = runtime.thread.getState().isRunning
-    return runtime.thread.subscribe(() => {
-      const { isRunning, messages } = runtime.thread.getState()
-      const last = messages.at(-1)
-      if (wasRunning && !isRunning && last?.role === "assistant") {
-        if (last.status?.type === "requires-action" && last.status.reason === "interrupt") voiceHooks.onInputNeeded()
-        else if (last.status?.type === "complete" || last.status?.type === "incomplete")
-          voiceHooks.onRunEnded(last.content.findLast((p) => p.type === "text")?.text ?? "")
-      }
-      wasRunning = isRunning
-    })
-  }, [runtime])
-
-  const { status } = useCallState()
-
-  // A call outlives nothing that shows it: unmounted mid-call (the thread or page goes), it ends, as the End button
-  // ends it. A call that isn't on is left alone.
-  useEffect(
-    () => () => {
-      const { realtimeStatus } = voiceStore.getState()
-      if (realtimeStatus === "connecting" || realtimeStatus === "connected") end()
-    },
-    [],
-  )
-
-  const start = () => {
-    voiceHooks.onVoiceStarted()
-    void startRealtimeSession(credentials)
-  }
+  const { start, status } = useVoiceCall(credentials)
 
   const micMuted = voiceStore((s) => s.micMuted)
   const micDeviceId = voiceStore((s) => s.micDeviceId)
@@ -155,10 +170,18 @@ export function VoiceCall({
 const awaiting = (state: { messages: readonly { status?: { type: string } }[] }) =>
   state.messages.at(-1)?.status?.type === "requires-action"
 
-function useCallState() {
+// Whether the page's call is this thread's.
+const ours = (thread: object) => voiceStore.getState().thread?.id === thread
+
+/** The call's state as this thread sees it: its own call's, else "disconnected", with `elsewhere` when another thread
+ *  has the page's call. */
+export function useCallState() {
   const { runtime } = useAgent()
-  const status = voiceStore((s) => s.realtimeStatus)
-  const mode = voiceStore((s) => s.realtimeMode)
+  const mine = voiceStore((s) => s.thread?.id === runtime.thread)
+  const elsewhere = voiceStore((s) => s.thread !== null && s.thread.id !== runtime.thread)
+  const realtimeStatus = voiceStore((s) => s.realtimeStatus)
+  const status = mine ? realtimeStatus : "disconnected"
+  const mode = voiceStore((s) => (mine ? s.realtimeMode : "idle"))
   const [running, setRunning] = useState(() => runtime.thread.getState().isRunning)
   // The turn waits on the person: an approval card (its last answer requires action).
   const [waiting, setWaiting] = useState(() => awaiting(runtime.thread.getState()))
@@ -181,7 +204,7 @@ function useCallState() {
           : micMuted
             ? "asleep"
             : "listening"
-  return { status, state, waiting }
+  return { status, state, waiting, elsewhere }
 }
 
 function end() {

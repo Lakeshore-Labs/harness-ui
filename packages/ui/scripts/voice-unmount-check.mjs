@@ -53,6 +53,9 @@ try {
     flushSync(() => root.render(tree(false)))
     const idle = ends
     flushSync(() => root.render(tree(true)))
+    // A call started as a person starts one, so it is this thread's: its start button.
+    document.querySelector("#root button").click()
+    await new Promise((r) => setTimeout(r, 50))
     voiceStore.getState().setRealtimeStatus("connected")
     await new Promise((r) => setTimeout(r, 200))
     flushSync(() => root.render(tree(false)))
