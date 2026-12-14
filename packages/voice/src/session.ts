@@ -35,15 +35,20 @@ export const voiceStore = create<{
 }))
 
 // The page's session, which takes a call for any thread (a provider's hosted agent, which relays to the call's
-// thread), and the sessions of one thread each (DictationVoice's, the thread's own AI).
-let pageSession: VoiceSession | null = null
-const threadSessions = new Map<object, VoiceSession>()
-const sessionFor = (thread: CallThread) => threadSessions.get(thread.id) ?? pageSession
+// thread), and the sessions of one thread each (DictationVoice's, the thread's own AI). Each is the last registered,
+// and one unregistered gives way to the one before it: two parts of a page drawing the same chat's voice (an orb and
+// a chat window) each register it, and either may go first.
+const pageSessions: VoiceSession[] = []
+const threadSessions = new Map<object, VoiceSession[]>()
+const sessionFor = (thread: CallThread) => threadSessions.get(thread.id)?.at(-1) ?? pageSessions.at(-1) ?? null
 
 // The call: its thread, its session, the prompts waiting for a pause (Happy's pendingPrompts, voiceHooks.ts:12, a
 // call's own here, so none outlives it), and whether another start or a stop has taken over from it.
 type Call = { thread: CallThread; session: VoiceSession; prompts: string[]; replaced: boolean; started: boolean }
 let call: Call | null = null
+// The last session's end, which a call starting waits for, whichever call it replaced: a session is not taken again
+// before it has let go.
+let ending: Promise<void> = Promise.resolve()
 
 const ended = { realtimeStatus: "disconnected", realtimeMode: "idle", thread: null } as const
 
@@ -86,7 +91,8 @@ export async function startRealtimeSession(credentials: () => Promise<VoiceSessi
   call = c
   // Show connecting state immediately so the user sees feedback
   voiceStore.setState({ realtimeStatus: "connecting", realtimeMode: "idle", thread, micMuted: false })
-  if (before) await end(before)
+  if (before) void end(before)
+  await ending
   if (call !== c) return null
   try {
     const config = await credentials()
@@ -110,38 +116,39 @@ function couldNotStart(error: unknown) {
 }
 
 // Ends a call that has been taken over from: what its session says after is dropped. One whose session was never
-// started has nothing to end (and its session may be the one the next call takes).
-async function end(c: Call) {
+// started has nothing to end (and its session may be the one the next call takes); the one before it may still be
+// ending, and the next call waits for that too.
+function end(c: Call) {
   c.replaced = true
-  if (!c.started) return
-  try {
-    await c.session.endSession()
-  } catch (error) {
-    console.error("Failed to stop realtime session:", error)
-  }
+  if (!c.started) return ending
+  ending = c.session.endSession().catch((error) => console.error("Failed to stop realtime session:", error))
+  return ending
 }
 
-// RealtimeSession.ts:159-174: ends the call on, whichever thread's, or, given one (currentCall), only that call.
-// What its session says after is dropped.
-export async function stopRealtimeSession(only?: object) {
+// RealtimeSession.ts:159-174: ends the call on, whichever thread's. What its session says after is dropped.
+export async function stopRealtimeSession() {
   const c = call
-  if (!c || (only && c !== only)) return
+  if (!c) return
   call = null
   voiceStore.setState(ended)
   await end(c)
 }
 
+/** Ends the call given (currentCall's token), and only it: a call begun since is left on. */
+export async function stopCall(only: object) {
+  if (call === only) await stopRealtimeSession()
+}
+
 // RealtimeSession.ts:176-189: the page's session, or with a thread's id, that thread's own. Returns what unregisters it.
 export function registerVoiceSession(session: VoiceSession, threadId?: object) {
-  if (threadId) {
-    threadSessions.set(threadId, session)
-    return () => void (threadSessions.get(threadId) === session && threadSessions.delete(threadId))
+  const list = threadId ? (threadSessions.get(threadId) ?? []) : pageSessions
+  if (threadId) threadSessions.set(threadId, list)
+  list.push(session)
+  return () => {
+    const at = list.lastIndexOf(session)
+    if (at >= 0) list.splice(at, 1)
+    if (threadId && !list.length) threadSessions.delete(threadId)
   }
-  if (pageSession) {
-    console.warn("Voice session already registered, replacing with new one")
-  }
-  pageSession = session
-  return () => void (pageSession === session && (pageSession = null))
 }
 
 /** The call on, as a token to tell it from a later one (stopRealtimeSession(only), a late send's check). */
@@ -150,7 +157,7 @@ export const currentCall = (): object | null => call
 /** The call's session while one is on; else the session a call for the thread would take, or with no thread the page's. */
 export function getVoiceSession(thread?: CallThread): VoiceSession | null {
   if (call) return call.session
-  return thread ? sessionFor(thread) : pageSession
+  return thread ? sessionFor(thread) : (pageSessions.at(-1) ?? null)
 }
 
 // What the call hears of its thread, by Happy's two channels (voiceHooks.ts@b5acacf:15-98): context, always at once;
