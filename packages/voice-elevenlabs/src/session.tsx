@@ -3,12 +3,10 @@
 // (dist/conversation/useConversation.js@1.23.1:20) and whose startSession returns nothing. Without Happy's
 // language preference. The call runs on the agent the host's token names, with that agent's own prompt; a config's
 // systemPrompt replaces it for the call (the agent must allow the prompt override).
-import { useLayoutEffect } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { ConversationProvider, useConversation } from "@elevenlabs/react"
 import { type CallHandle, registerVoiceSession, type VoiceSession, type VoiceSessionConfig } from "@harness-ui/voice"
 
-// Static reference to the conversation hook instance
-let conversationInstance: ReturnType<typeof useConversation> | null = null
 
 // VAD state for user speech detection
 const VAD_THRESHOLD = 0.5
@@ -18,9 +16,12 @@ const VAD_SILENCE_MS = 300
 // start, not to the hook (Happy's): @elevenlabs/react drops a start's callbacks once a newer start begins
 // (dist/conversation/ConversationProvider.js@1.23.1:61-75), so a call ended late never reports into the next.
 class RealtimeVoiceSessionImpl implements VoiceSession {
+  // This session's own conversation (its ElevenLabsVoice's useConversation): two drawn on a page are two sessions.
+  conversation: ReturnType<typeof useConversation> | null = null
+
   async startSession(config: VoiceSessionConfig, call: CallHandle): Promise<string | null> {
-    if (!conversationInstance) {
-      console.warn("Realtime voice session not initialized - conversationInstance is null")
+    if (!this.conversation) {
+      console.warn("Realtime voice session not initialized - this.conversation is null")
       throw new Error("Realtime voice session not initialized")
     }
 
@@ -86,7 +87,7 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
     const overrides = config.systemPrompt ? { agent: { prompt: { prompt: config.systemPrompt } } } : undefined
     // conversationToken (WebRTC JWT from server) or agentId (bypass mode); WebRTC as the token selects it in
     // @elevenlabs/client 1.37.1 (dist/utils/ConnectionFactory.js:26-28), said outright.
-    conversationInstance.startSession(
+    this.conversation.startSession(
       config.conversationToken
         ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides, ...callbacks }
         : { agentId: config.agentId!, connectionType: "webrtc", overrides, ...callbacks },
@@ -96,7 +97,7 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   async endSession(): Promise<void> {
     try {
-      conversationInstance?.endSession()
+      this.conversation?.endSession()
     } catch (error) {
       console.error("Failed to end realtime session:", error)
     }
@@ -106,7 +107,7 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
   // "No active conversation" for anything sent then; what is sent while the call ends is let go.
   sendTextMessage(message: string): void {
     try {
-      conversationInstance?.sendUserMessage(message)
+      this.conversation?.sendUserMessage(message)
     } catch (error) {
       console.warn("Realtime voice: not sent as the call ends:", error)
     }
@@ -114,7 +115,7 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   sendContextualUpdate(update: string): void {
     try {
-      conversationInstance?.sendContextualUpdate(update)
+      this.conversation?.sendContextualUpdate(update)
     } catch (error) {
       console.warn("Realtime voice: not sent as the call ends:", error)
     }
@@ -122,13 +123,13 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   // assistant-ui's ElevenLabs example (elevenlabs-voice-adapter.ts@8227544:28-31)
   getVolume(): number {
-    return conversationInstance ? Math.max(conversationInstance.getInputVolume(), conversationInstance.getOutputVolume()) : 0
+    return this.conversation ? Math.max(this.conversation.getInputVolume(), this.conversation.getOutputVolume()) : 0
   }
 
   // @elevenlabs/react 1.23.1's own (dist/conversation/useConversation.d.ts:23,36).
   setMicMuted(muted: boolean): void {
     try {
-      conversationInstance?.setMuted(muted)
+      this.conversation?.setMuted(muted)
     } catch (error) {
       console.warn("Realtime voice: not muted as the call ends:", error)
     }
@@ -136,7 +137,7 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   setAudioMuted(muted: boolean): void {
     try {
-      conversationInstance?.setVolume({ volume: muted ? 0 : 1 })
+      this.conversation?.setVolume({ volume: muted ? 0 : 1 })
     } catch (error) {
       console.warn("Realtime voice: not muted as the call ends:", error)
     }
@@ -147,18 +148,21 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 function RealtimeVoiceSession() {
   // useConversation gives a new object each render: the latest is the one used, and the session is registered once.
   const conversation = useConversation()
+  const session = useRef<RealtimeVoiceSessionImpl | null>(null)
   useLayoutEffect(() => {
-    conversationInstance = conversation
+    session.current ??= new RealtimeVoiceSessionImpl()
+    session.current.conversation = conversation
   }, [conversation])
 
   // A layout effect, not Happy's passive one: it runs in the commit that renders a VoiceCall beside it, so a
   // click can't come first and find no session ("No voice session registered"), as agent-react registers its
   // runtime (packages/agent-react/src/index.ts:314). Unregistered when it goes.
   useLayoutEffect(() => {
-    const unregister = registerVoiceSession(new RealtimeVoiceSessionImpl())
+    const own = (session.current ??= new RealtimeVoiceSessionImpl())
+    const unregister = registerVoiceSession(own)
     return () => {
       unregister()
-      conversationInstance = null
+      own.conversation = null
     }
   }, [])
 

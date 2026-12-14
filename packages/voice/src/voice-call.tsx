@@ -29,13 +29,7 @@ const ink = "[--persona-ink:var(--color-indigo-500)] dark:[--persona-ink:var(--c
 export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
   // The open thread by the chat's own key for it (agent-react's threadKey), which a new thread keeps when its first
   // message saves it, and the same provider as the actions below.
-  const { runtime, steer, threadKey } = useAgent()
-  const keyRef = useRef(threadKey)
-  const runtimeRef = useRef(runtime)
-  useLayoutEffect(() => {
-    keyRef.current = threadKey
-    runtimeRef.current = runtime
-  }, [threadKey, runtime])
+  const { runtime, steer, threadKey, threadKeyNow } = useAgent()
   // Read when the words are sent, so a new steer doesn't make a new thread for the call.
   const steerRef = useRef(steer)
   useLayoutEffect(() => {
@@ -50,13 +44,26 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       id: runtime.thread,
       send: (text) => {
         const call = currentCall(),
-          at = keyRef.current
-        sendToThread(runtime.thread, (s) => steerRef.current(s), text, () => currentCall() === call && keyRef.current === at)
+          at = threadKeyNow()
+        sendToThread(runtime.thread, (s) => steerRef.current(s), text, () => currentCall() === call && threadKeyNow() === at)
       },
       stop: () => runtime.thread.cancelRun(),
     }),
-    [runtime],
+    [runtime, threadKeyNow],
   )
+
+  // Who shows this thread's call (an orb and a chat window may both): the first tells the call of the thread's runs,
+  // and the call ends when the last goes.
+  const [me] = useState(() => ({}))
+  useEffect(() => {
+    const list = showing.get(runtime.thread) ?? []
+    showing.set(runtime.thread, [...list, me])
+    return () => {
+      const left = (showing.get(runtime.thread) ?? []).filter((x) => x !== me)
+      if (left.length) showing.set(runtime.thread, left)
+      else showing.delete(runtime.thread)
+    }
+  }, [runtime, me])
 
   // A run's end, as agent-react watches it (src/index.ts:350-358): isRunning goes false. It stopped for the
   // person when its last message waits on an interrupt (react-ag-ui AgUiThreadController.ts@0.1.11:911-922, the
@@ -66,15 +73,15 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
     return runtime.thread.subscribe(() => {
       const { isRunning, messages } = runtime.thread.getState()
       const last = messages.at(-1)
-      // Only this thread's call hears of its runs.
-      if (wasRunning && !isRunning && last?.role === "assistant" && ours(runtime.thread)) {
+      // Only this thread's call hears of its runs, and once.
+      if (wasRunning && !isRunning && last?.role === "assistant" && ours(runtime.thread) && showing.get(runtime.thread)?.[0] === me) {
         if (last.status?.type === "requires-action" && last.status.reason === "interrupt") voiceHooks.onInputNeeded()
         else if (last.status?.type === "complete" || last.status?.type === "incomplete")
           voiceHooks.onRunEnded(last.content.findLast((p) => p.type === "text")?.text ?? "")
       }
       wasRunning = isRunning
     })
-  }, [runtime])
+  }, [runtime, me])
 
   // The call is the thread's it was started on: another thread opened in this chat ends it, as leaving a room ends a
   // call in it.
@@ -85,22 +92,17 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
     if (was !== threadKey && ours(runtime.thread)) void stopRealtimeSession()
   }, [threadKey, runtime])
 
-  // A call outlives nothing that shows it: unmounted mid-call (the thread or page goes), its call ends, as the End
-  // button ends it: that call only, never one begun since, and another thread's, or none, is left alone. The end waits a
-  // moment, so StrictMode's remount of the same component keeps the call; a runtime replaced in place still ends it.
-  const mounts = useRef(0)
-  useEffect(() => {
-    const count = mounts // the latest count, read when the end comes: a remount since has raised it
-    const latest = runtimeRef
-    const at = ++count.current
-    return () => {
+  // A call outlives nothing that shows it: when the last that shows its thread goes (the thread or page goes), its call
+  // ends, as the End button ends it: that call only, never one begun since, and another thread's, or none, is left
+  // alone. The end waits a moment, so a remount (StrictMode's) keeps the call; a runtime replaced in place leaves its
+  // thread with none showing it, and ends it.
+  useEffect(
+    () => () => {
       const call = ours(runtime.thread) ? currentCall() : null
-      if (call)
-        setTimeout(() => {
-          if (count.current === at || latest.current !== runtime) void stopCall(call)
-        })
-    }
-  }, [runtime])
+      if (call) setTimeout(() => void (!showing.has(runtime.thread) && stopCall(call)))
+    },
+    [runtime],
+  )
 
   const start = () => void startRealtimeSession(credentials, thread)
   // Ends this thread's call; another thread's is left alone.
@@ -198,6 +200,9 @@ export function VoiceCall({
 // the person's microphone is muted: nothing is heard).
 const awaiting = (state: { messages: readonly { status?: { type: string } }[] }) =>
   state.messages.at(-1)?.status?.type === "requires-action"
+
+// The components that show each thread's call, in the order they came (useVoiceCall).
+const showing = new Map<object, object[]>()
 
 // Whether the page's call is this thread's.
 const ours = (thread: object) => voiceStore.getState().thread?.id === thread

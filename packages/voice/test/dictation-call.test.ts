@@ -841,3 +841,52 @@ test("two parts drawing the same chat's voice: the one left still takes its call
   await stopRealtimeSession()
   offOrb()
 })
+
+test("a session that never says it has ended holds the next call a moment, not for good", { timeout: 10000 }, async () => {
+  let started = 0
+  const unregister = registerVoiceSession({
+    ...pageLike(() => {}),
+    startSession: async (_config: object, call: CallHandle) => (started++, call.status("connected"), null),
+    endSession: () => new Promise<void>(() => {}), // never ends
+  })
+  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
+  const at = Date.now()
+  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
+  assert.equal(started, 2)
+  assert.ok(Date.now() - at < 5000, "within the wait's bound")
+  await stopRealtimeSession()
+  unregister()
+})
+
+test("a session that throws as it ends doesn't stop the next call", async () => {
+  let started = 0
+  const unregister = registerVoiceSession({
+    ...pageLike(() => {}),
+    startSession: async (_config: object, call: CallHandle) => (started++, call.status("connected"), null),
+    endSession: () => {
+      throw new Error("teardown failed")
+    },
+  })
+  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
+  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
+  assert.deepEqual([started, voiceStore.getState().realtimeStatus], [2, "connected"])
+  await stopRealtimeSession()
+  unregister()
+})
+
+test("each registration is removed by itself alone, once", async () => {
+  const thread = {}
+  const started: string[] = []
+  const as = (name: string) => ({ ...pageLike(() => {}), startSession: async (_config: object, call: CallHandle) => (started.push(name), call.status("connected"), null) })
+  const a = as("a")
+  const offA1 = registerVoiceSession(a, thread)
+  const offB = registerVoiceSession(as("b"), thread)
+  const offA2 = registerVoiceSession(a, thread) // the same session again: another registration
+  offA1()
+  offA1() // twice: nothing more
+  await startRealtimeSession(noCredentials, { id: thread, send() {}, stop() {} })
+  assert.deepEqual(started, ["a"], "the later registration of a is still the one in use")
+  await stopRealtimeSession()
+  offA2()
+  offB()
+})
