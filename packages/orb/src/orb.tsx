@@ -114,10 +114,14 @@ const savedCorner = (key: string, first: Corner): Corner => {
   }
   return first
 }
-// Away from the corner: up from a bottom corner, down from a top one, along the orb's side; with another orb stacked
-// that way (OrbLayer), out to the side, along the corner's edge.
-const PLACEMENT: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
+// Where what rises over the docked orb opens, by its corner and whether another orb is stacked the way it would open
+// (OrbLayer): by default, away from the corner, up from a bottom one and down from a top one, along the orb's side;
+// covered, out to the side, along the corner's edge. A host gives its own (placement).
+const AWAY: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
 const BESIDE: Record<Corner, Placement> = { br: "left-end", bl: "right-end", tr: "left-start", tl: "right-start" }
+export const orbPlacement = (corner: Corner, covered: boolean): Placement => (covered ? BESIDE : AWAY)[corner]
+// Which answers rise as a caption by default: short plain text.
+export const shortPlainAnswer = (text: string) => text.length <= SHORT && plain(text)
 
 /** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
  * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
@@ -130,8 +134,13 @@ export type OrbVoice = {
 export type OrbProps = {
   /** The agent's name, as the greeting and the prompt say it. */
   name: string
-  /** A short complete answer rises beside the orb as a caption instead of opening the conversation; false, never. */
-  captions?: boolean
+  /** Which complete answers rise beside the orb as a caption instead of opening the conversation: true, short plain
+   *  text (shortPlainAnswer); false, none; or the host's own test of the answer's text. An answer whose turn has an
+   *  MCP app opens the conversation whatever this says: the app is there. */
+  captions?: boolean | ((text: string) => boolean)
+  /** Where what rises over the docked orb opens, by its corner and whether another orb is stacked the way it would
+   *  open (OrbLayer), as a Floating UI placement; orbPlacement when none. */
+  placement?: (corner: Corner, covered: boolean) => Placement
   /** The orb's shape; the glass sphere when none. */
   form?: ComponentType<FormProps>
   /** Rests in a corner of its box, to be dragged, instead of at its centre. */
@@ -166,6 +175,7 @@ const noCredentials = async () => ({})
 function OrbChat({
   name,
   captions = true,
+  placement = orbPlacement,
   form: Form = Glass,
   docked = false,
   spotKey = "harness-ui.orb-spot",
@@ -194,7 +204,7 @@ function OrbChat({
     expanded = !!last && expandedAt === last
   const answer = useAnswer()
   const caption =
-    captions && !!answer && answer.length <= SHORT && plain(answer) && !error && !expanded && !folded
+    !!answer && (captions === true ? shortPlainAnswer(answer) : captions !== false && captions(answer)) && !error && !expanded && !folded
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
@@ -228,7 +238,7 @@ function OrbChat({
     update,
   } = useFloating({
     strategy: "fixed",
-    placement: (covered ? BESIDE : PLACEMENT)[corner],
+    placement: placement(corner, covered),
     transform: false,
     whileElementsMounted: docked ? autoUpdate : undefined,
     middleware: [
