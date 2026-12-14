@@ -16,7 +16,7 @@ registerHooks({
   },
 })
 const { dictationCall } = await import("../src/dictation-call.ts")
-const { currentCall, getVoiceSession, registerVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } = await import("../src/session.ts")
+const { currentCall, getVoiceSession, registerVoiceSession, startRealtimeSession, stopCall, stopRealtimeSession, voiceStore } = await import("../src/session.ts")
 type CallHandle = import("../src/types.ts").CallHandle
 const { sounds } = await import("../src/sounds.ts")
 const { voiceHooks } = await import("../src/hooks.ts")
@@ -690,9 +690,9 @@ test("starts overtaking each other: the last is the call, an earlier one waiting
   page.gates.teardown = teardown.p
   const startingB = startRealtimeSession(noCredentials, b) // waits on A's teardown
   page.gates.teardown = Promise.resolve()
-  await startRealtimeSession(noCredentials, c)
+  const startingC = startRealtimeSession(noCredentials, c) // B never started; C waits on A's teardown too
   teardown.open()
-  await startingB
+  await Promise.all([startingB, startingC])
   assert.equal(voiceStore.getState().thread, c)
   assert.deepEqual(page.started.length, 2, "A and C started; B never did")
   await stopRealtimeSession()
@@ -749,6 +749,7 @@ test("a chat's voice gone while its call starts starts nothing", async () => {
   const stop = dictationCall({ thread: thread as never, steer: async () => false, dictation: dictation as never, speech: fakeSpeech() as never, interruption: false })
   const first = held()
   const starting = startRealtimeSession(first.credentials, callFor(thread))
+  await task() // the start asks for its credentials
   stop() // DictationVoice unmounted
   first.give()
   await starting
@@ -774,7 +775,7 @@ test("stopping a call by its token leaves a call begun since", async () => {
   const first = currentCall()
   const b = { id: {}, send() {}, stop() {} }
   await startRealtimeSession(noCredentials, b)
-  await stopRealtimeSession(first!) // a remount's late end, for the call it saw
+  await stopCall(first!) // a remount's late end, for the call it saw
   assert.deepEqual([voiceStore.getState().thread, voiceStore.getState().realtimeStatus], [b, "connected"])
   await stopRealtimeSession()
   page.unregister()
@@ -787,9 +788,12 @@ test("a call replaced before its session started doesn't end the page session ag
   await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} }) // A, connected
   const startingB = startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} }) // ends A, waits on its teardown
   const c = { id: {}, send() {}, stop() {} }
-  await startRealtimeSession(noCredentials, c) // B never started: nothing to end
+  let cStarted = false
+  const startingC = startRealtimeSession(noCredentials, c).then(() => (cStarted = true)) // B never started: nothing to end
+  await task()
+  assert.equal(cStarted, false, "C waits for A's session to let go")
   teardown.open()
-  await startingB
+  await Promise.all([startingB, startingC])
   assert.deepEqual([ends, voiceStore.getState().thread, voiceStore.getState().realtimeStatus], [1, c, "connected"])
   await stopRealtimeSession()
   unregister()
@@ -816,3 +820,24 @@ function pageLike(onEnd: () => void) {
     setAudioMuted() {},
   }
 }
+
+test("stopRealtimeSession as a click handler hangs up: the event is not a call to spare", async () => {
+  const page = pageSession()
+  await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
+  await (stopRealtimeSession as (event: unknown) => Promise<void>)({ type: "click" })
+  assert.equal(voiceStore.getState().realtimeStatus, "disconnected")
+  page.unregister()
+})
+
+test("two parts drawing the same chat's voice: the one left still takes its call", async () => {
+  const thread = {}
+  const started: string[] = []
+  const as = (name: string) => ({ ...pageLike(() => {}), startSession: async (_config: object, call: CallHandle) => (started.push(name), call.status("connected"), null) })
+  const offOrb = registerVoiceSession(as("orb"), thread)
+  const offWindow = registerVoiceSession(as("window"), thread)
+  offWindow() // the chat window closed
+  await startRealtimeSession(noCredentials, { id: thread, send() {}, stop() {} })
+  assert.deepEqual(started, ["orb"])
+  await stopRealtimeSession()
+  offOrb()
+})

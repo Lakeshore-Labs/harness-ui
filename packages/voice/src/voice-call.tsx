@@ -16,7 +16,7 @@ import { Persona, type PersonaState, type PersonaVariant } from "@harness-ui/ui/
 import { cn } from "@harness-ui/ui/lib/utils"
 import { sendToThread } from "./client-tools"
 import { voiceHooks } from "./hooks"
-import { currentCall, getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
+import { currentCall, getVoiceSession, startRealtimeSession, stopCall, stopRealtimeSession, voiceStore } from "./session"
 import type { CallThread, VoiceSessionConfig } from "./types"
 
 // The orb's colour: Persona draws glint, halo, obsidian and command in --persona-ink (the theme's foreground by
@@ -97,7 +97,7 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       const call = ours(runtime.thread) ? currentCall() : null
       if (call)
         setTimeout(() => {
-          if (count.current === at || latest.current !== runtime) void stopRealtimeSession(call)
+          if (count.current === at || latest.current !== runtime) void stopCall(call)
         })
     }
   }, [runtime])

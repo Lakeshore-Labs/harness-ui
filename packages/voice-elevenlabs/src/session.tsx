@@ -52,8 +52,11 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
       clientTools: call.tools,
       // The SDK's own status: "disconnecting" is still the call. An error it reports with the connection still open
       // (BaseConversation.js@1.37.1:430) is logged; the call ends when the SDK says it disconnected.
+      // A disconnect before it ever connected is the start failing (a refused token, a refused connection): the SDK
+      // says so before or after its error, so either one tells the call (CallHandle.failed, once: then the call is over).
       onStatusChange: ({ status }: { status: string }) => {
         if (status === "connected") connected = true
+        if (status === "disconnected" && !connected) return call.failed(new Error("The voice agent couldn't connect."))
         if (status === "connecting" || status === "connected" || status === "disconnected") call.status(status)
         if (status === "disconnected" && vadSilenceTimer) clearTimeout(vadSilenceTimer)
       },

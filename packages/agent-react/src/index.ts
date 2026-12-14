@@ -212,6 +212,7 @@ export function useAgentRuntime(options: AgentOptions) {
   // Which thread is open, as the page sees it: another thread opened (from the list, a new one, one not found) is
   // another key; a new thread saved by its first message keeps its key, its id going from "" to the server's.
   const [threadKey, setThreadKey] = useState(0);
+  const keyRef = useRef(0); // the key now, read by a save that ends later
   const [threads, setThreads] = useState<DurableThreadSummary[]>([]);
   // The agent's prompt suggestions (ACP) as assistant-ui's follow-up suggestions.
   const [suggestions, setSuggestions] = useState<ThreadSuggestion[]>([]);
@@ -240,9 +241,11 @@ export function useAgentRuntime(options: AgentOptions) {
   useEffect(refreshThreads, [refreshThreads]);
   const select = useCallback(
     (id: string, saved = false) => {
+      // Another thread is another key; the open thread opened again (a list load answered twice) is not.
+      const another = !saved && id !== agent.threadId;
       agent.open(id);
       setThreadId(id);
-      if (!saved) setThreadKey((k) => k + 1);
+      if (another) setThreadKey(++keyRef.current);
       setSuggestions([]); // the last thread's
       host.current.onThreadChange?.(id);
     },
@@ -255,10 +258,12 @@ export function useAgentRuntime(options: AgentOptions) {
   // Its session starts with the config options the new thread showed (GET /options), as set.
   const create = useCallback(async (state: unknown) => {
     const configOptions = (state as AgentState | undefined)?.configOptions;
+    const opened = keyRef.current;
     const response = await call(`${url}/threads`, "POST", { ...(await agent.opening()), ...(configOptions && { configOptions }) });
     const id = ((await response.json()) as { id: string }).id;
     setError(undefined);
-    select(id, true); // the same thread, now saved
+    // The same thread, now saved, unless another was opened while it was being saved: then opening it is a switch.
+    select(id, keyRef.current === opened);
     refreshThreads(); // the list shows it now, not at the run's end
     return id;
   }, [url, select, call, agent, refreshThreads]);
