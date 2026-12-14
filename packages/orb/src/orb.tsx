@@ -121,6 +121,8 @@ export type OrbVoice = {
 export type OrbProps = {
   /** The agent's name, as the greeting and the prompt say it. */
   name: string
+  /** A short complete answer rises beside the orb as a caption instead of opening the conversation; false, never. */
+  captions?: boolean
   /** The orb's shape; the glass sphere when none. */
   form?: ComponentType<FormProps>
   /** Rests in a corner of its box, to be dragged, instead of at its centre. */
@@ -152,6 +154,7 @@ const noCredentials = async () => ({})
 
 function OrbChat({
   name,
+  captions = true,
   form: Form = Glass,
   docked = false,
   spotKey = "harness-ui.orb-spot",
@@ -177,7 +180,7 @@ function OrbChat({
     expanded = !!last && expandedAt === last
   const answer = useAnswer()
   const caption =
-    !!answer && answer.length <= SHORT && !error && !expanded && !folded
+    captions && !!answer && answer.length <= SHORT && !error && !expanded && !folded
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)

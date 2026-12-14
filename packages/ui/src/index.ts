@@ -3,6 +3,8 @@
 export { AgentChat } from "./components/agent-chat"
 export { AgentProvider, type AgentProviderProps, useAgent } from "./components/agent-provider"
 export { AgentThread, agentComponents } from "./components/agent-thread"
+// The agent's slash commands, AgentThread's ComposerTriggers: for a host composing that slot with its own triggers (@).
+export { AgentCommands } from "./components/agent-commands"
 // The thread's parts, for a host that lays a thread out itself (the orb): the slots, a message, the composer's actions.
 export { ComposerSend, ThreadComponentsProvider, ThreadLoadEarlier, ThreadMessage, type ThreadComponents, useThreadComponents } from "./components/assistant-ui/elements/thread.aui"
 // The composer's status (Thread's ComposerExtra slot) and the parts a host's own slot composes it from.
