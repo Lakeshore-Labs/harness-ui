@@ -35,7 +35,7 @@ import {
 } from "@harness-ui/ui/components/popover"
 import { Switch } from "@harness-ui/ui/components/switch"
 import { voiceStore } from "@harness-ui/voice"
-import type { OrbVoice } from "./orb"
+import type { OrbCall } from "./orb"
 
 type Select = Extract<SessionConfigOption, { type: "select" }>
 type Usage = NonNullable<NonNullable<ReturnType<typeof useAgentState>>["usage"]>
@@ -66,17 +66,12 @@ function useAgentOptions(): MenuOptions {
 // The ring's circumference, r = 9.
 const RING = 2 * Math.PI * 9
 
-/** Whether a call is on, connected, and the agent speaking in it. */
-export function useCall() {
-  const status = voiceStore((s) => s.realtimeStatus)
-  const mode = voiceStore((s) => s.realtimeMode)
-  const on = status === "connected" || status === "connecting"
-  return {
-    on,
-    connected: status === "connected",
-    speaking: status === "connected" && mode === "agent-speaking",
-  }
-}
+/** Whether this chat's call is on, connected, and the agent speaking in it. */
+const callOf = (call?: OrbCall) => ({
+  on: call?.status === "connected" || call?.status === "connecting",
+  connected: call?.status === "connected",
+  speaking: call?.state === "speaking",
+})
 
 /** side: where the menu opens, away from the screen's edge the orb is near. */
 export function OrbMenu({
@@ -84,14 +79,15 @@ export function OrbMenu({
   side,
   container,
   options,
-  voice,
+  call,
   children,
 }: {
   name: string
   side: "top" | "bottom"
   container?: HTMLElement
   options?: MenuOptions
-  voice?: OrbVoice
+  /** The chat's voice call; none, no call is offered. */
+  call?: OrbCall
   children?: ReactNode
 }) {
   const own = useAgentOptions()
@@ -99,13 +95,13 @@ export function OrbMenu({
   const percent = usage
     ? Math.min(100, Math.round((usage.used / usage.size) * 100))
     : 0
-  const call = useCall()
+  const live = callOf(call).on
   return (
     <Popover>
       <PopoverTrigger
         type="button"
         className="orb-menu-button"
-        data-live={call.on || undefined}
+        data-live={live || undefined}
         aria-label={`Options, ${percent}% of context used`}
         title="Options"
       >
@@ -132,7 +128,7 @@ export function OrbMenu({
         container={container}
         className="orb-menu"
       >
-        {voice ? <Voice name={name} voice={voice} /> : null}
+        {call ? <Voice name={name} call={call} /> : null}
         {shown.length ? (
           <section className="orb-menu-section" aria-label="Options">
             {shown.map((o) =>
@@ -171,20 +167,25 @@ export function OrbMenu({
 }
 
 /** The call: one row that starts it, or, during it, what it is doing and its controls. */
-function Voice({ name, voice }: { name: string; voice: OrbVoice }) {
-  const call = useCall()
+function Voice({ name, call: own }: { name: string; call: OrbCall }) {
+  const call = callOf(own)
   const muted = voiceStore((s) => s.micMuted)
   const device = voiceStore((s) => s.micDeviceId)
   if (!call.on)
     return (
       <section className="orb-menu-section">
-        <button type="button" className="orb-menu-voice" onClick={voice.start}>
+        <button type="button" className="orb-menu-voice" onClick={own.start}>
           <span className="orb-menu-voice-icon" aria-hidden="true">
             <AudioLines size={18} />
           </span>
           <span>
             <strong>Talk to {name}</strong>
-            <small>or double-click the orb</small>
+            {/* The page has one call: starting one here ends another chat's. */}
+            <small>
+              {own.elsewhere
+                ? "Ends the call in the other chat"
+                : "or double-click the orb"}
+            </small>
           </span>
         </button>
       </section>
@@ -229,7 +230,7 @@ function Voice({ name, voice }: { name: string; voice: OrbVoice }) {
             </MicSelectorList>
           </MicSelectorContent>
         </MicSelector>
-        <button type="button" className="orb-menu-end" onClick={voice.end}>
+        <button type="button" className="orb-menu-end" onClick={own.end}>
           <PhoneOff size={15} aria-hidden="true" />
           End
         </button>

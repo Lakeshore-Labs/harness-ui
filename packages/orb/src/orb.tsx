@@ -1,9 +1,10 @@
 // The chat as an orb: the prompt under it and the conversation above it, ported from the desktop library's
 // examples/orb (HALCYON). Docked, it rests in a corner of its box and is dragged by the orb itself. It is drawn inside
-// harness-ui's AgentProvider, so it talks to the same agent with the same tools as the thread; it is drawn with
-// assistant-ui's primitives over that provider. What the agent asks of the person keeps harness-ui's own parts, so an
-// answer goes back as harness-ui's thread sends it. The host draws it in a positioned box (.orb-layer fills it) and
-// decides what shape it takes, whether it is docked, and what the menu offers beyond the agent's options.
+// harness-ui's AgentProvider, so it talks to the same agent with the same tools as the thread, and its conversation
+// is the thread's own: each message is the thread's (ThreadMessage) with the agent's parts in the thread's slots
+// (agentComponents), and its prompt is the composer's parts in one row. A host turns a part off or replaces it by the
+// slot (`components`), as AgentThread's. The host draws it in a positioned box (.orb-layer fills it) and decides what
+// shape it takes, whether it is docked, and what the menu offers beyond the agent's options.
 import {
   useEffect,
   useRef,
@@ -14,28 +15,24 @@ import {
   type ReactNode,
 } from "react"
 import {
-  AuiIf,
   ComposerPrimitive,
-  MessagePartPrimitive,
-  MessagePrimitive,
   ThreadListPrimitive,
   ThreadPrimitive,
   useAuiState,
 } from "@assistant-ui/react"
-import { useAgent } from "@harness-ui/ui"
-import { AgentQueue } from "@harness-ui/ui/components/agent-queue"
 import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-} from "@harness-ui/ui/components/alert"
-import {
-  StandaloneApproval,
-  ToolWithApproval,
-} from "@harness-ui/ui/components/approval"
-import { ElicitationPrompt } from "@harness-ui/ui/components/elicitation"
-import { SubagentCard, useSubagents } from "@harness-ui/ui/components/subagents"
-import { MarkdownText } from "@harness-ui/ui/components/assistant-ui/elements/markdown-text"
+  agentComponents,
+  ComposerSend,
+  ThreadComponentsProvider,
+  ThreadLoadEarlier,
+  ThreadMessage,
+  useAgent,
+  useThreadComponents,
+  type ThreadComponents,
+} from "@harness-ui/ui"
+import { ComposerAttachments } from "@harness-ui/ui/components/assistant-ui/elements/attachment.aui"
+import { ComposerQuotePreview } from "@harness-ui/ui/components/assistant-ui/elements/quote.aui"
+import { getVoiceSession, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
 import { animate, stagger } from "motion"
 import {
   clamp,
@@ -45,22 +42,24 @@ import {
   type FormProps,
   type State,
 } from "./orb-forms"
-import { OrbMenu, useCall, type MenuOptions } from "./orb-menu"
+import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
+
+/** The chat's voice call, as this orb has it (useVoiceCall): the page's one call, if it is this chat's. */
+export type OrbCall = ReturnType<typeof useVoiceCall>
 
 /** What the agent is doing. An approval or a question holds the turn: the last message requires an action. In a
  * call, the orb speaks as the voice does and listens while the person may talk. */
-function useOrbState(): State {
+function useOrbState(call: OrbCall): State {
   const running = useAuiState((s) => s.thread.isRunning)
   const waiting = useAuiState(
     (s) => s.thread.messages.at(-1)?.status?.type === "requires-action"
   )
   const typing = useAuiState((s) => s.composer.text.trim().length > 0)
-  const call = useCall()
   if (waiting) return "attention"
-  if (call.speaking) return "speaking"
+  if (call.state === "speaking") return "speaking"
   if (running) return "busy"
-  return typing || call.connected ? "listening" : "idle"
+  return typing || call.status === "connected" ? "listening" : "idle"
 }
 
 /** The last answer's text, once it is complete: only a complete answer rises as a caption. */
@@ -99,13 +98,12 @@ const styleOf = ({ x, y, below, rightward }: Spot): CSSProperties => ({
   ...(below ? { top: y, bottom: "auto" } : { bottom: y }),
 })
 
-/** The call the orb takes part in, when the host has one: its call's code, drawn hidden for the call to run, and how
- * to start and end it and stop it speaking. Without it, the orb offers no call. */
+/** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
+ * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
+ * once elsewhere. Without it, the orb offers no call. */
 export type OrbVoice = {
-  call: ReactNode
-  start(): void
-  end(): void
-  stopSpeaking(): void
+  credentials: () => Promise<VoiceSessionConfig>
+  session?: ReactNode
 }
 
 export type OrbProps = {
@@ -126,9 +124,21 @@ export type OrbProps = {
   apps?: string[]
   /** The host's own rows in the menu, after the agent's options. */
   children?: ReactNode
+  /** The thread's slots, over the agent's (agentComponents), as AgentThread takes them: one set undefined is left out. */
+  components?: ThreadComponents
 }
 
-export function Orb({
+export function Orb({ components, ...props }: OrbProps) {
+  return (
+    <ThreadComponentsProvider components={{ ...agentComponents, ...components }}>
+      <OrbChat {...props} />
+    </ThreadComponentsProvider>
+  )
+}
+
+const noCredentials = async () => ({})
+
+function OrbChat({
   name,
   form: Form = Glass,
   docked = false,
@@ -138,10 +148,12 @@ export function Orb({
   voice,
   apps = [],
   children,
-}: OrbProps) {
-  const { error, dismissError } = useAgent()
+}: Omit<OrbProps, "components">) {
+  const { error } = useAgent()
+  const { ComposerTriggers, ComposerQueue } = useThreadComponents()
+  const call = useVoiceCall(voice?.credentials ?? noCredentials)
   const running = useAuiState((s) => s.thread.isRunning)
-  const state = useOrbState()
+  const state = useOrbState(call)
   const empty = useAuiState((s) => s.thread.messages.length === 0)
   // The conversation shows while there is one, unless it is hidden; a new message shows it again. Hiding is kept as the
   // last message's id it was done at, so it lapses with the next message, in this thread or another.
@@ -212,8 +224,9 @@ export function Orb({
     handle.addEventListener("lostpointercapture", done)
   }
   const placed = docked && spot
-  const call = useCall()
-  const toggleCall = voice && (() => (call.on ? voice.end() : voice.start()))
+  const onCall = call.status === "connecting" || call.status === "connected"
+  const toggleCall = voice && (() => (onCall ? call.end() : call.start()))
+  const stopSpeaking = () => getVoiceSession()?.stopSpeaking?.()
   return (
     // The chat's own UI, which harness-ui's page tools leave out of what they show the agent.
     <div
@@ -222,8 +235,8 @@ export function Orb({
       className={`orb-layer ${docked ? "docked" : ""} ${placed && spot.below ? "below" : ""} ${placed && spot.rightward ? "rightward" : ""}`}
       style={placed ? styleOf(spot) : undefined}
     >
-      {/* The call's code, harness-ui's: it must stay drawn for a call to run, but its buttons are the menu's here. */}
-      {voice ? <div hidden>{voice.call}</div> : null}
+      {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
+      {voice?.session}
       {caption ? (
         <figure className="orb-caption" aria-live="polite">
           <p>
@@ -234,8 +247,15 @@ export function Orb({
           </button>
         </figure>
       ) : null}
-      {!empty && !folded && !caption ? (
-        <section className="orb-talk" aria-label="Conversation">
+      {/* Folded or under a caption, the conversation is collapsed, not removed: an MCP app open in its window is
+          drawn from its answer (mcp-apps.tsx), so the answer stays. */}
+      {!empty ? (
+        <section
+          className="orb-talk"
+          aria-label="Conversation"
+          data-collapsed={folded || caption || undefined}
+          inert={folded || caption}
+        >
           <header className="orb-talk-head">
             <ThreadListPrimitive.New disabled={running}>
               New conversation
@@ -248,9 +268,15 @@ export function Orb({
               Hide
             </button>
           </header>
-          <ThreadPrimitive.Viewport className="orb-scroll">
+          {/* The thread's scroll area, where its MCP apps are placed (mcp-apps.tsx finds it by its data-slot). */}
+          <ThreadPrimitive.Viewport
+            className="orb-scroll"
+            data-slot="aui_thread-viewport"
+            turnAnchor="bottom"
+          >
+            <ThreadLoadEarlier />
             <ThreadPrimitive.Messages>
-              {() => <Message />}
+              {() => <ThreadMessage />}
             </ThreadPrimitive.Messages>
           </ThreadPrimitive.Viewport>
         </section>
@@ -285,14 +311,14 @@ export function Orb({
             aria-label={
               !voice
                 ? name
-                : call.on
+                : onCall
                   ? `End the call with ${name}`
                   : `Talk to ${name}`
             }
             title={
               [
                 voice &&
-                  (call.on
+                  (onCall
                     ? "Double-click to end the call"
                     : "Double-click to talk"),
                 docked && "drag to move",
@@ -301,7 +327,7 @@ export function Orb({
                 .join(", ") || undefined
             }
             onPointerDown={drag}
-            onClick={call.speaking ? voice?.stopSpeaking : undefined}
+            onClick={call.state === "speaking" ? stopSpeaking : undefined}
             onDoubleClick={toggleCall}
             onKeyDown={(e) => {
               if (
@@ -318,65 +344,48 @@ export function Orb({
           </div>
           {empty && !docked ? <Starters apps={apps} /> : null}
         </div>
-        <ComposerPrimitive.Root className="orb-prompt">
-          <div className="orb-notices">
-            {error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error.message}</AlertDescription>
-                <AlertAction>
-                  <button type="button" onClick={dismissError}>
-                    Dismiss
-                  </button>
-                </AlertAction>
-              </Alert>
+        {/* The composer's parts in one row: the agent's commands (/) open over it, what goes with the next message
+            and the thread's notices (an error, a sign-in, the queue) above it, and the composer's own actions. */}
+        <ComposerPrimitive.TriggerPopoverRoot>
+          <ComposerPrimitive.Root className="orb-prompt">
+            {/* the popovers open over the prompt: anchored to it */}
+            {ComposerTriggers ? (
+              <div className="orb-triggers">
+                <ComposerTriggers />
+              </div>
             ) : null}
-            <AgentQueue />
-          </div>
-          <div className="orb-composer">
-            <ComposerPrimitive.Input
-              className="orb-input"
-              placeholder={
-                running ? "Working… you can keep typing" : `Ask ${name}`
-              }
-              rows={1}
-              autoFocus
-              submitMode="enter"
-              addAttachmentOnPaste={false}
-            />
-            {/* At the centre there is room below the prompt; docked, the menu opens away from the edge. */}
-            <OrbMenu
-              name={name}
-              side={docked && !(placed && spot.below) ? "top" : "bottom"}
-              container={container}
-              options={options}
-              voice={voice}
-            >
-              {children}
-            </OrbMenu>
-            <AuiIf condition={(s) => s.composer.canCancel}>
-              <ComposerPrimitive.Cancel className="orb-send" aria-label="Stop">
-                <span className="orb-stop-icon" />
-              </ComposerPrimitive.Cancel>
-            </AuiIf>
-            <AuiIf condition={(s) => !s.composer.canCancel}>
-              <ComposerPrimitive.Send className="orb-send" aria-label="Send">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 19V5M6 11l6-6 6 6" />
-                </svg>
-              </ComposerPrimitive.Send>
-            </AuiIf>
-          </div>
-        </ComposerPrimitive.Root>
+            <div className="orb-notices">
+              {ComposerQueue ? <ComposerQueue /> : null}
+              <ComposerQuotePreview />
+              <ComposerAttachments />
+            </div>
+            <ComposerPrimitive.AttachmentDropzone className="orb-composer">
+              <ComposerPrimitive.Input
+                className="orb-input"
+                placeholder={
+                  running ? "Working… you can keep typing" : `Ask ${name}`
+                }
+                rows={1}
+                autoFocus
+                submitMode="enter"
+                aria-label={`Ask ${name}`}
+              />
+              {/* At the centre there is room below the prompt; docked, the menu opens away from the edge. */}
+              <OrbMenu
+                name={name}
+                side={docked && !(placed && spot.below) ? "top" : "bottom"}
+                container={container}
+                options={options}
+                call={voice ? call : undefined}
+              >
+                {children}
+              </OrbMenu>
+              <div className="orb-send-actions">
+                <ComposerSend />
+              </div>
+            </ComposerPrimitive.AttachmentDropzone>
+          </ComposerPrimitive.Root>
+        </ComposerPrimitive.TriggerPopoverRoot>
       </div>
     </div>
   )
@@ -391,66 +400,6 @@ const greeting = (hour = new Date().getHours()) =>
       : hour < 18
         ? "Good afternoon."
         : "Good evening."
-
-function Message() {
-  const role = useAuiState((s) => s.message.role)
-  return role === "user" ? (
-    <MessagePrimitive.Root className="orb-msg user">
-      <MessagePrimitive.Parts />
-    </MessagePrimitive.Root>
-  ) : (
-    <AssistantMessage />
-  )
-}
-
-function AssistantMessage() {
-  const { tasks, home, childOf } = useSubagents()
-  const id = useAuiState((s) => s.message.id)
-  const isLast = useAuiState((s) => s.message.isLast)
-  const status = useAuiState((s) => s.message.status)
-  const thinking = useAuiState(
-    (s) =>
-      s.message.status?.type === "running" && s.message.content.length === 0
-  )
-  return (
-    <MessagePrimitive.Root className="orb-msg agent">
-      {thinking ? (
-        <div className="orb-thinking">
-          <span />
-          <span />
-          <span />
-        </div>
-      ) : null}
-      <MessagePrimitive.Parts>
-        {({ part }) => {
-          if (childOf(part)) return false
-          if (part.type === "text") return <MarkdownText />
-          if (part.type === "tool-call")
-            return part.toolUI ?? <ToolWithApproval {...part} />
-          if (part.type === "image") return <MessagePartPrimitive.Image />
-          return null
-        }}
-      </MessagePrimitive.Parts>
-      {/* A subagent's task can wait for approval before it has a part in the thread. */}
-      {[...tasks.keys()]
-        .filter((task) => (home.has(task) ? home.get(task) === id : isLast))
-        .map((task) => (
-          <SubagentCard key={task} id={task} />
-        ))}
-      {status?.type === "incomplete" ? (
-        <p role="status">
-          {status.reason === "cancelled" ? "Stopped" : "Incomplete answer"}
-        </p>
-      ) : null}
-      {isLast ? (
-        <>
-          <ElicitationPrompt />
-          <StandaloneApproval />
-        </>
-      ) : null}
-    </MessagePrimitive.Root>
-  )
-}
 
 /** Text that appears word by word. */
 function Reveal({ text, ms }: { text: string; ms: number }) {

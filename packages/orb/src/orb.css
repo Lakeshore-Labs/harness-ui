@@ -83,15 +83,18 @@
 
 /* ---------- the prompt ---------- */
 .orb-prompt { width: 540px; max-width: 100%; min-width: 0; }
-.orb-notices:not(:empty) { max-height: 20dvh; overflow: auto; margin-bottom: 8px; padding: 8px; border-radius: var(--g-control-r); background: var(--g-fill); }
+/* Above the composer, what goes with the next message and the thread's notices; a panel only while one shows (the
+   thread's parts draw their own empty boxes). */
+.orb-notices:has(> :not(:empty)) { display: flex; flex-direction: column; gap: 6px; max-height: 20dvh; overflow: auto; margin-bottom: 8px; padding: 8px; border-radius: var(--g-control-r); background: var(--g-fill); }
 .orb-composer { position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 18px; border-radius: var(--g-control-r);
   background: var(--g-fill); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow); transition: background .25s, box-shadow .25s; }
 .orb-composer:focus-within { background: var(--g-fill-2); box-shadow: var(--g-shadow), 0 0 0 2px color-mix(in srgb, var(--primary) 36%, transparent); }
 .orb-input { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: transparent; color: var(--g-ink); font: 400 16px/24px var(--g-font); max-height: 120px; }
 .orb-input::placeholder { color: var(--g-ink-3); }
-.orb-send { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 0; border-radius: 50%; cursor: pointer; color: var(--primary-foreground); background: var(--primary); box-shadow: 0 4px 14px rgb(0 0 0 / .18); transition: transform .2s var(--g-ease), opacity .2s; }
-.orb-send:hover { transform: scale(1.06); }
-.orb-send:disabled { opacity: .45; cursor: default; transform: none; }
+/* The composer's own actions (dictate, Send or Resume, Stop), the thread's, a little larger here. */
+.orb-send-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.orb-send-actions [data-slot="input-group-button"] { width: 36px; height: 36px; }
+.orb-triggers { position: relative; }
 .orb-menu-button { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; cursor: pointer; color: var(--g-ink); background: var(--g-fill-2); box-shadow: inset 0 0 0 1px var(--g-edge); transition: background .2s, transform .2s var(--g-ease); }
 .orb-menu-button:hover, .orb-menu-button[data-popup-open] { background: color-mix(in srgb, var(--foreground) 14%, var(--g-fill)); transform: scale(1.05); }
 .orb-menu-button svg { fill: currentColor; }
@@ -99,7 +102,6 @@
 .orb-menu-button .orb-ring-fill { fill: none; stroke: var(--orb-tint-a); stroke-width: 2.4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 12px 12px; transition: stroke-dashoffset .6s var(--g-ease); }
 .orb-menu-button .orb-ring-fill[data-full] { stroke: var(--destructive); }
 .orb-menu-button[data-live] { color: var(--primary); }
-.orb-stop-icon { width: 11px; height: 11px; border-radius: 3px; background: currentColor; }
 .orb-unfold { flex: none; margin-bottom: 4px; padding: 5px 14px; border-radius: var(--g-control-r); border: 1px solid var(--g-edge); background: var(--g-fill); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); color: var(--g-ink); font: 500 12px var(--g-font); cursor: pointer; }
 
 /* ---------- the greeting ---------- */
@@ -109,22 +111,24 @@
 .orb-word { display: inline-block; white-space: pre; }
 
 /* ---------- the conversation ---------- */
-.orb-talk { width: min(680px, calc(100% - 32px)); max-height: 60%; min-height: 0; margin-bottom: 8px; display: flex; flex-direction: column; border-radius: var(--card-r, 14px);
-  background: var(--g-fill); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow); animation: g-rise .5s var(--g-ease); }
+/* Its glass is drawn behind it (::before), not on it: a backdrop-filter, filter, transform or mask on the conversation or
+   its scroll area would hold an MCP app open in its window (fixed, drawn from its answer in the scroll area) inside
+   them. Collapsed (hidden, or under a caption) it takes no room and shows nothing of an answer's app, but an app in
+   its window stays. */
+.orb-talk { position: relative; width: min(680px, calc(100% - 32px)); max-height: 60%; min-height: 0; margin-bottom: 8px; display: flex; flex-direction: column; border-radius: var(--card-r, 14px); }
+.orb-talk::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--g-fill); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow); }
+.orb-talk:not([data-collapsed]) { animation: g-rise-in .5s var(--g-ease); }
+.orb-talk[data-collapsed] { height: 0; max-height: 0; margin: 0; overflow: hidden; }
+.orb-talk[data-collapsed]::before { display: none; }
+@keyframes g-rise-in { from { opacity: 0; translate: 0 18px; } }
 @keyframes g-rise { from { opacity: 0; transform: translateY(18px) scale(.97); filter: blur(6px); } }
 .orb-talk-head { display: flex; justify-content: space-between; padding: 12px 16px 0; }
 .orb-talk-head button { padding: 5px 12px; border-radius: 999px; border: 0; background: var(--g-fill); color: var(--g-ink-2); font: 500 12px var(--g-font); cursor: pointer; transition: background .2s, color .2s; }
 .orb-talk-head button:hover:not(:disabled) { background: var(--g-fill-2); color: var(--g-ink); }
 .orb-talk-head button:disabled { opacity: .4; cursor: default; }
-.orb-scroll { overflow-y: auto; padding: 10px 22px 22px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; mask-image: linear-gradient(to bottom, transparent, #000 16px); }
-.orb-msg { max-width: 100%; font: 400 15.5px/1.55 var(--g-font); }
-.orb-msg.user { align-self: flex-end; max-width: 80%; padding: 10px 16px; border-radius: var(--g-control-r); background: var(--g-fill-2); border: 1px solid var(--g-edge); white-space: pre-wrap; }
-.orb-msg.agent { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
-.orb-msg.agent *, .orb-msg.agent ::before, .orb-msg.agent ::after { border-color: var(--border); }
-.orb-thinking { display: flex; gap: 6px; padding: 6px 0; }
-.orb-thinking span { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); animation: g-dot 1.2s infinite ease-in-out; }
-.orb-thinking span:nth-child(2) { animation-delay: .15s; } .orb-thinking span:nth-child(3) { animation-delay: .3s; }
-@keyframes g-dot { 40% { transform: translateY(-5px); opacity: 1; } 0%, 80%, 100% { opacity: .35; } }
+/* The thread's scroll area, positioned: its MCP apps' layer is placed in it. Its messages are the thread's own. */
+.orb-scroll { position: relative; min-height: 0; overflow-y: auto; padding: 10px 14px 18px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
 
 /* ---------- a short answer, risen out of the orb ---------- */
 .orb-caption { margin: 0 0 6px; max-width: min(560px, 100%); max-height: 48%; overflow: auto; padding: 16px 22px 12px; border-radius: var(--card-r, 14px); text-align: center;
