@@ -5,6 +5,7 @@
 import { ComposerPrimitive, QueueItemPrimitive, useAui, useAuiState } from "@assistant-ui/react"
 import { ArrowUpIcon, XIcon } from "lucide-react"
 import { useAgent } from "@harness-ui/ui/components/agent-provider"
+import { steerOrAppend } from "@harness-ui/ui/lib/steer"
 import { field, ghostButton, mono } from "@harness-ui/ui/components/assistant-ui/elements/surfaces"
 import { cn } from "@harness-ui/ui/lib/utils"
 
@@ -42,7 +43,7 @@ export function AgentQueue() {
 // goes back as the next message (thread.append, through the queue). Steering sends text: an item
 // with files waits its turn.
 function SteerNow() {
-  const { steer } = useAgent()
+  const { steer, runtime } = useAgent()
   const aui = useAui()
   const parts = useAuiState((s) => s.queueItem.parts)
   if (parts.some((p) => p.type !== "text")) return null
@@ -53,9 +54,7 @@ function SteerNow() {
       className={cn(ghostButton, "size-6 shrink-0")}
       onClick={() => {
         aui.queueItem.remove()
-        void steer(text).then((steered) => {
-          if (!steered) aui.thread.append({ role: "user", content: [{ type: "text", text }] })
-        })
+        steerOrAppend(runtime.thread, steer, text)
       }}
       title="Send now"
       type="button"

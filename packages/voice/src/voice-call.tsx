@@ -15,8 +15,8 @@ import {
 } from "@harness-ui/ui/components/mic-selector"
 import { Persona, type PersonaState, type PersonaVariant } from "@harness-ui/ui/components/persona"
 import { cn } from "@harness-ui/ui/lib/utils"
-import { sendToThread } from "./client-tools"
-import { currentCall, getVoiceSession, startRealtimeSession, stopCall, stopRealtimeSession, voiceStore } from "./session"
+import { steerOrAppend } from "@harness-ui/ui/lib/steer"
+import { getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
 import type { VoiceSessionConfig } from "./types"
 
 // The orb's colour: Persona draws glint, halo, obsidian and command in --persona-ink (the theme's foreground by
@@ -51,8 +51,9 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       const left = (views.get(chat) ?? 1) - 1
       if (left) views.set(chat, left)
       else views.delete(chat)
-      const c = voiceStore.getState().thread?.id === chat ? currentCall() : null
-      if (c) setTimeout(() => void (!views.has(chat) && stopCall(c)))
+      setTimeout(() => {
+        if (!views.has(chat) && voiceStore.getState().thread?.id === chat) stopRealtimeSession()
+      })
     }
   }, [runtime])
 
@@ -64,7 +65,7 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       open: () => threadKeyNow() === at,
       // The voice's tools are the composer's actions: `message` sends as it does (agent-queue.tsx:45-57), into the
       // running turn (ACP steering), else a new turn; `stop` is its Stop (the thread's cancelRun, ACP session/cancel).
-      send: (text) => sendToThread(thread, (s) => steerRef.current(s), text, () => threadKeyNow() === at),
+      send: (text) => steerOrAppend(thread, (s) => steerRef.current(s), text, () => threadKeyNow() === at),
       stop: () => thread.cancelRun(),
       watch: (hooks) => watchRuns(thread, hooks),
     })

@@ -2,7 +2,7 @@
 // loop it is) runs on the thread, apart from React so it can be run against a fake thread and adapters.
 import type { DictationAdapter, SpeechSynthesisAdapter, ThreadRuntime } from "@assistant-ui/react"
 import { toast } from "sonner"
-import { sendToThread } from "./client-tools"
+import { steerOrAppend } from "@harness-ui/ui/lib/steer"
 import { registerVoiceSession, voiceStore } from "./session"
 import { sounds, WORKING_EVERY_MS } from "./sounds"
 import { sentencesToSay } from "./spoken"
@@ -95,7 +95,7 @@ export function dictationCall({
   const send = (text: string) => {
     const during = call
     const live = () => during !== null && call === during && during.live()
-    if (live()) sendToThread(thread, steer, text, live)
+    if (live()) steerOrAppend(thread, steer, text, live)
   }
 
   const listen = () => {

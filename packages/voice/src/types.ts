@@ -32,6 +32,9 @@ export interface VoiceSession {
   getVolume(): number
   // The in-call mute controls ChatGPT's composer has (microphone, and the voice's audio): not Happy's.
   setMicMuted(muted: boolean): void
+  // The microphone the call listens on, changed during the call (the Mic Selector's deviceId; undefined, the default).
+  // A session without it takes the choice at its next start.
+  setInputDevice?(deviceId: string | undefined): void
   setAudioMuted(muted: boolean): void
   // Stops what is being said, the call going on: Open WebUI's call's tap to interrupt (CallOverlay.svelte stopAllAudio
   // from the orb while the assistant speaks). Not Happy's; a session without it ends the call when the orb is pressed.
