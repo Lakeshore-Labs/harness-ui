@@ -67,6 +67,7 @@ const McpAppsContext = createContext<McpApps | null>(null)
 const INLINE_MAX_HEIGHT = 5000 // containerDimensions.maxHeight inline, as Claude sends it; the frame itself is capped at 75vh (fit)
 const NO_TOOLS: Record<string, Tool[]> = {}
 const NO_BRIDGES = { add: () => {}, remove: () => {} }
+// The thread's scroll area, the apps' layer's home; a host's own thread marks its scroll area so too (the orb's).
 const VIEWPORT = '[data-slot="aui_thread-viewport"]'
 const HOST_INFO = { name: "harnessui", version: "0" }
 // What the views may ask (MCP Apps hostCapabilities), as assistant-ui's bridge advertised them for
@@ -690,15 +691,15 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
 /** The open app beside the thread, or over the thread and its panels ("Open fullscreen"); inside
  *  a `relative` parent, which fullscreen fills. */
 export function McpAppPane() {
-  const apps = useContext(McpAppsContext)
+  const app = useMcpAppPane()
   // goose's: Esc leaves it, and its close button has the focus, so Esc reaches the page
   // (useDisplayMode.ts:191-199); goose's fullscreen is a modal overlay, this pane isn't, so only an
   // Esc within the pane (onKeyDown below), not one in the composer or a menu.
   const close = useRef<HTMLButtonElement>(null)
-  const shown = Boolean(apps?.open)
+  const shown = Boolean(app)
   useEffect(() => void (shown && close.current?.focus()), [shown])
-  if (!apps?.open || !apps.setOpen) return null
-  const { open, setOpen, setPane } = apps
+  if (!app) return null
+  const { open, setOpen, setPane } = app
   return (
     <aside
       className={cn(
@@ -726,6 +727,15 @@ export function McpAppPane() {
       </Artifact>
     </aside>
   )
+}
+
+/** The open app, for a host's own frame round it in place of McpAppPane (the orb's window): which it is, how to
+ *  change or close it, and where its view goes (setPane, the element the view is drawn over). Null while none is open
+ *  or outside a thread. */
+export function useMcpAppPane() {
+  const apps = useContext(McpAppsContext)
+  if (!apps?.open || !apps.setOpen) return null
+  return { open: apps.open, setOpen: apps.setOpen, setPane: apps.setPane }
 }
 
 /** An MCP App's view (`McpAppView`) outside a message: what a host passes. */
