@@ -32,7 +32,7 @@ import {
 } from "@harness-ui/ui"
 import { ComposerAttachments } from "@harness-ui/ui/components/assistant-ui/elements/attachment.aui"
 import { ComposerQuotePreview } from "@harness-ui/ui/components/assistant-ui/elements/quote.aui"
-import { getVoiceSession, spokenText, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
+import { getVoiceSession, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
 import { animate, stagger } from "motion"
 import { motion, useDragControls } from "motion/react"
 import {
@@ -51,6 +51,7 @@ import {
   type FormProps,
   type State,
 } from "./orb-forms"
+import { captionOf, shortPlainAnswer } from "./caption"
 import { OrbAppWindow } from "./orb-app-window"
 import { Shield } from "./orb-shield"
 import { useOrbStack } from "./orb-layer"
@@ -74,28 +75,10 @@ function useOrbState(call: OrbCall): State {
   return typing || call.status === "connected" ? "listening" : "idle"
 }
 
-/** The last answer's text, once it is complete: only a complete answer rises as a caption, and not one whose turn has
- * an MCP app, which opens the conversation, where the app is. */
+/** The last answer's text, once it is complete and its turn has no MCP app (captionOf). */
 function useAnswer() {
-  return useAuiState((s) => {
-    const m = s.thread.messages.at(-1)
-    if (s.thread.isRunning || m?.role !== "assistant" || m.status?.type !== "complete") return ""
-    // The turn is every message since the person's last: the agent's tool calls (an app among them) may be in an
-    // earlier message of it than the text that ends it.
-    const turn = s.thread.messages.slice(s.thread.messages.findLastIndex((x) => x.role === "user") + 1)
-    if (turn.some((x) => x.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://"))))
-      return ""
-    return m.content
-      .flatMap((p) => (p.type === "text" ? [p.text] : []))
-      .join(" ")
-      .trim()
-  })
+  return useAuiState((s) => (s.thread.isRunning ? "" : captionOf(s.thread.messages)))
 }
-// An answer this long or shorter is a caption; a longer one opens the conversation.
-const SHORT = 240
-// A caption is plain text: an answer with markdown (a list, bold, code, a table, more than one paragraph) opens the
-// conversation, where it is drawn as the thread draws it. Markdown is what the voice's spokenText takes away.
-const plain = (text: string) => spokenText(text) === text
 
 /** The corner of its box the docked orb rests in: dropped, it snaps to the nearest, as a picture-in-picture window or
  * a chat launcher does; what rises over it opens away from that corner. */
@@ -120,8 +103,6 @@ const savedCorner = (key: string, first: Corner): Corner => {
 const AWAY: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
 const BESIDE: Record<Corner, Placement> = { br: "left-end", bl: "right-end", tr: "left-start", tl: "right-start" }
 export const orbPlacement = (corner: Corner, covered: boolean): Placement => (covered ? BESIDE : AWAY)[corner]
-// Which answers rise as a caption by default: short plain text.
-export const shortPlainAnswer = (text: string) => text.length <= SHORT && plain(text)
 
 /** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
  * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
