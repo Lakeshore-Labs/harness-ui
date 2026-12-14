@@ -53,9 +53,7 @@ type PaneMode = "fullscreen" | "pip"
 type McpApps = {
   open: Open
   paneMode?: PaneMode // none: no pane is drawn (a sidebar or a modal of the thread alone), so inline only
-  setPaneMode?: (mode: PaneMode | undefined) => void // said by the pane drawn (useMcpAppPane), undefined when it goes
-  inlineHidden: boolean // the thread's inline views are hidden (a host's collapsed conversation): they take no focus
-  setInlineHidden?: (hidden: boolean) => void
+  claimPane?: (mode: PaneMode) => () => void // a pane drawn, of its kind, until the returned function is called
   setOpen?: (open: Open | ((open: Open) => Open)) => void // none: no pane (a view outside a thread), inline only
   pane: HTMLElement | null
   setPane: (pane: HTMLElement | null) => void
@@ -131,9 +129,13 @@ export function useMcpApps(
   const [pane, setPane] = useState<HTMLElement | null>(null)
   const [paneSize, setPaneSize] = useState<Size>({ width: 0, height: 0 })
   // The panes drawn (useMcpAppPane), latest last: the latest is the one an app expands into; with none, apps stay inline.
-  // The kind of the thread's one pane, said by it while it is drawn (useMcpAppPane); none drawn, apps stay inline.
-  const [paneMode, setPaneMode] = useState<PaneMode>()
-  const [inlineHidden, setInlineHidden] = useState(false)
+  const [claims, setClaims] = useState<{ mode: PaneMode }[]>([])
+  const paneMode = claims.at(-1)?.mode
+  const claimPane = useCallback((mode: PaneMode) => {
+    const claim = { mode }
+    setClaims((all) => [...all, claim])
+    return () => setClaims((all) => all.filter((c) => c !== claim))
+  }, [])
   const [toolsOf, setServerTools] = useState<{ url?: string; all: Record<string, Tool[]> }>({ all: {} })
   const [widths, setWidths] = useState<Record<string, number>>({})
   useEffect(() => {
@@ -221,8 +223,8 @@ export function useMcpApps(
     [threadId, sandboxUrl]
   )
   const value = useMemo<McpApps>(
-    () => ({ open, setOpen, paneMode, setPaneMode, inlineHidden, setInlineHidden, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
-    [open, paneMode, inlineHidden, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
+    () => ({ open, setOpen, paneMode, claimPane, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
+    [open, paneMode, claimPane, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
   )
   return { value, runContext }
 }
@@ -593,7 +595,8 @@ function placeBox(box: HTMLElement, layer: HTMLElement) {
     if (!box.childElementCount) box.remove()
   }
 }
-const setInert = (el: HTMLElement, inert: boolean) => void (el.inert = inert)
+// Only when it changes: setting it fires the observer that pins again (MutationObserver on inert).
+const setInert = (el: HTMLElement, inert: boolean) => void (el.inert !== inert && (el.inert = inert))
 const setStyle = (box: HTMLElement, style: Partial<CSSStyleDeclaration>) => void Object.assign(box.style, style)
 
 function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMessagePart; children?: ReactNode }) {
@@ -658,8 +661,8 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
         setInert(box, false)
         return void setStyle(box, { visibility: "visible", position: "fixed", zIndex: "20", background: "var(--background)", left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` })
       }
-      // Inline, hidden with the conversation (useMcpAppsHidden): it takes no focus.
-      setInert(box, apps.inlineHidden)
+      // Inline, the box stands for its placeholder in the answer, which may be inert (a collapsed conversation): so is it.
+      setInert(box, Boolean(place.current?.closest("[inert]")))
       const v = viewport.getBoundingClientRect()
       setStyle(box, { visibility: "visible", position: "absolute", zIndex: "", background: "", left: `${r.left - v.left + viewport.scrollLeft}px`, top: `${r.top - v.top + viewport.scrollTop}px`, width: `${r.width}px`, height: "" })
     }
@@ -670,16 +673,20 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
     })
     for (const el of [box, place.current, place.current?.closest(`${VIEWPORT} > *`), pane]) if (el) sized.observe(el)
     window.addEventListener("resize", pin)
+    // A conversation folded or unfolded (its inert) changes no size: pinned again then too, for the box's inert.
+    const folded = new MutationObserver(pin)
+    folded.observe(document.body, { subtree: true, attributeFilter: ["inert"] })
     // Over a pane that moves (a host's window, dragged), pinned again as it moves: Floating UI's autoUpdate, which sees
     // a move by its layout shift as well as a resize or a scroll.
     // Not on a scroll: a pane doesn't move as a chat scrolls.
     const follow = expanded && pane ? autoUpdate(pane, box, pin, { ancestorScroll: false }) : undefined
     return () => {
       sized.disconnect()
+      folded.disconnect()
       window.removeEventListener("resize", pin)
       follow?.()
     }
-  }, [ready, layer, box, expanded, pane, id, setWidth, apps.inlineHidden])
+  }, [ready, layer, box, expanded, pane, id, setWidth])
 
   return (
     <div className="my-2">
@@ -774,25 +781,10 @@ export function McpAppPane() {
 export function useMcpAppPane(mode?: PaneMode) {
   const apps = useContext(McpAppsContext)
   // The pane's kind, said by the host that draws it: what an expanded app is told it is in and may ask for.
-  const setPaneMode = apps?.setPaneMode
-  useEffect(() => {
-    if (!mode || !setPaneMode) return
-    setPaneMode(mode)
-    return () => setPaneMode(undefined)
-  }, [setPaneMode, mode])
+  const claimPane = apps?.claimPane
+  useEffect(() => (mode && claimPane ? claimPane(mode) : undefined), [claimPane, mode])
   if (!apps?.open || !apps.setOpen) return null
   return { open: apps.open, setOpen: apps.setOpen, setPane: apps.setPane }
-}
-
-/** Says the thread's inline MCP app views are hidden (a host's collapsed conversation, the orb's folded one), so they
- *  take no focus; an expanded one, in its pane, stays usable. */
-export function useMcpAppsHidden(hidden: boolean) {
-  const setInlineHidden = useContext(McpAppsContext)?.setInlineHidden
-  useEffect(() => {
-    if (!setInlineHidden) return
-    setInlineHidden(hidden)
-    return () => setInlineHidden(false)
-  }, [setInlineHidden, hidden])
 }
 
 /** An MCP App's view (`McpAppView`) outside a message: what a host passes. */
@@ -840,7 +832,6 @@ export function McpAppView({ app, input, toolName, client, sandboxUrl, className
   const apps = useMemo<McpApps>(
     () => ({
       open: null,
-      inlineHidden: false,
       pane: null,
       setPane: () => {},
       paneSize: { width: 0, height: 0 },

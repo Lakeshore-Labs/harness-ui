@@ -26,7 +26,6 @@ import {
   ThreadMessage,
   useAgent,
   useMcpAppPane,
-  useMcpAppsHidden,
   useThreadComponents,
   type ThreadComponents,
 } from "@harness-ui/ui"
@@ -182,8 +181,6 @@ function OrbChat({
   const answer = useAnswer()
   const caption =
     !!answer && (captions === true ? shortPlainAnswer(answer) : captions !== false && captions(answer)) && !error && !expanded && !folded
-  // Folded or under a caption, the conversation's inline MCP apps are hidden with it, and take no focus.
-  useMcpAppsHidden(folded || caption)
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)

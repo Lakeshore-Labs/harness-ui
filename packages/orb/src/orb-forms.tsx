@@ -9,16 +9,21 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useSyncExternalStore,
   type CSSProperties,
   type RefObject,
 } from "react"
 import { animate } from "motion"
-import { useReducedMotion as useMotionReducedMotion } from "motion/react"
 
 export type State = "idle" | "listening" | "busy" | "attention" | "speaking"
 
-// Whether motion is reduced: motion's hook, its null (not yet known) as not reduced.
-export const useReducedMotion = () => useMotionReducedMotion() ?? false
+const preference = matchMedia("(prefers-reduced-motion: reduce)")
+const onPreference = (changed: () => void) => {
+  preference.addEventListener("change", changed)
+  return () => preference.removeEventListener("change", changed)
+}
+export const useReducedMotion = () =>
+  useSyncExternalStore(onPreference, () => preference.matches)
 
 /** What a shape is drawn with; a host's own shape takes the same. Its root carries the classes `eye` and the state,
  * as these do, for the orb's sizing and the state's tints (orb.css). */
