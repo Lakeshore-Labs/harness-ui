@@ -15,7 +15,7 @@ import {
 } from "@harness-ui/ui/components/mic-selector"
 import { Persona, type PersonaState, type PersonaVariant } from "@harness-ui/ui/components/persona"
 import { cn } from "@harness-ui/ui/lib/utils"
-import { steerOrAppend } from "@harness-ui/ui/lib/steer"
+import { sendToThread } from "./client-tools"
 import { getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
 import type { VoiceSessionConfig } from "./types"
 
@@ -51,8 +51,11 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       const left = (views.get(chat) ?? 1) - 1
       if (left) views.set(chat, left)
       else views.delete(chat)
+      // The call on now, if it is this chat's: one started after (a remount's, or through the API) is left alone.
+      const thread = voiceStore.getState().thread
+      if (thread?.id !== chat) return
       setTimeout(() => {
-        if (!views.has(chat) && voiceStore.getState().thread?.id === chat) stopRealtimeSession()
+        if (!views.has(chat) && voiceStore.getState().thread === thread) stopRealtimeSession()
       })
     }
   }, [runtime])
@@ -65,7 +68,7 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
       open: () => threadKeyNow() === at,
       // The voice's tools are the composer's actions: `message` sends as it does (agent-queue.tsx:45-57), into the
       // running turn (ACP steering), else a new turn; `stop` is its Stop (the thread's cancelRun, ACP session/cancel).
-      send: (text) => steerOrAppend(thread, (s) => steerRef.current(s), text, () => threadKeyNow() === at),
+      send: (text) => sendToThread(thread, (s) => steerRef.current(s), text, () => threadKeyNow() === at),
       stop: () => thread.cancelRun(),
       watch: (hooks) => watchRuns(thread, hooks),
     })

@@ -45,6 +45,10 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
       throw new Error("No conversationToken or agentId provided")
     }
 
+    // The call's chosen microphone (the Mic Selector's), which the SDK's WebRTC connection publishes
+    // (@elevenlabs/client VoiceSessionSetup.js:38, WebRTCConnection.js:252).
+    const inputDeviceId = voiceStore.getState().micDeviceId
+
     // The mode: the agent speaking, as the SDK says, else the person, by the VAD score (:156-176).
     let agentIsSpeaking = false
     let connected = false
@@ -56,7 +60,13 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
       // A disconnect before it ever connected is the start failing (a refused token, a refused connection): the SDK
       // says so before or after its error, so either one tells the call (CallHandle.failed, once: then the call is over).
       onStatusChange: ({ status }: { status: string }) => {
-        if (status === "connected") connected = true
+        this.live = status === "connected"
+        if (status === "connected") {
+          connected = true
+          // Another microphone chosen while it connected: made now.
+          const now = voiceStore.getState().micDeviceId
+          if (now !== inputDeviceId) this.setInputDevice(now)
+        }
         if (status === "disconnected" && !connected) return call.failed(new Error("The voice agent couldn't connect."))
         if (status === "connecting" || status === "connected" || status === "disconnected") call.status(status)
         if (status === "disconnected" && vadSilenceTimer) clearTimeout(vadSilenceTimer)
@@ -87,9 +97,6 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
     const overrides = config.systemPrompt ? { agent: { prompt: { prompt: config.systemPrompt } } } : undefined
     // conversationToken (WebRTC JWT from server) or agentId (bypass mode); WebRTC as the token selects it in
     // @elevenlabs/client 1.37.1 (dist/utils/ConnectionFactory.js:26-28), said outright.
-    // The call's chosen microphone (the Mic Selector's), which the SDK's WebRTC connection publishes
-    // (@elevenlabs/client VoiceSessionSetup.js:38, WebRTCConnection.js:252).
-    const inputDeviceId = voiceStore.getState().micDeviceId
     this.conversation.startSession(
       config.conversationToken
         ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides, inputDeviceId, ...callbacks }
@@ -131,10 +138,17 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   // Another microphone during the call: the SDK's changeInputDevice, which over WebRTC changes the device alone
   // (@elevenlabs/client WebRTCConnection.js:78-91).
+  // Changes go one after another, and only the latest chosen is made: the microphone published is the one shown.
+  // Before the call connects, nothing is changed; it is made when it connects (onStatusChange).
+  private live = false
+  private changes: Promise<void> = Promise.resolve()
   setInputDevice(deviceId: string | undefined): void {
-    if (!deviceId) return // the browser's default: kept until the next call
-    this.conversation?.changeInputDevice({ inputDeviceId: deviceId }).catch((error: unknown) => {
-      console.warn("Realtime voice: the microphone wasn't changed:", error)
+    this.changes = this.changes.then(async () => {
+      const latest = voiceStore.getState().micDeviceId
+      if (!this.live || !latest || latest !== deviceId) return // the browser's default is kept until the next call
+      await this.conversation?.changeInputDevice({ inputDeviceId: latest }).catch((error: unknown) => {
+        console.warn("Realtime voice: the microphone wasn't changed:", error)
+      })
     })
   }
 
