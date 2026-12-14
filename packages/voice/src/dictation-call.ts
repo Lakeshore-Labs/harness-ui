@@ -8,7 +8,8 @@ import { sounds, WORKING_EVERY_MS } from "./sounds"
 import { sentencesToSay } from "./spoken"
 import type { PausableDictation, VoiceSession } from "./types"
 
-// Registers the call's VoiceSession, which VoiceCall and VoiceOrb drive, and returns what ends it.
+// Registers the thread's VoiceSession, which VoiceCall and VoiceOrb drive for a call on that thread, and returns what
+// ends it.
 export function dictationCall({
   thread,
   steer,
@@ -173,7 +174,7 @@ export function dictationCall({
       if (muted) stopSpeaking()
     },
   }
-  registerVoiceSession(session)
+  const unregister = registerVoiceSession(session, thread)
 
   // A turn's answer is every assistant message after the person's message: Open WebUI's call says one response
   // message, started once per prompt (Chat.svelte@main:5265, chat:start with the responseMessageId), its tool calls
@@ -232,6 +233,7 @@ export function dictationCall({
   })
 
   return () => {
+    unregister()
     offThread()
     clearInterval(working)
     if (active) void session.endSession()

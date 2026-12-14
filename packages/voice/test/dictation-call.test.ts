@@ -16,9 +16,9 @@ registerHooks({
   },
 })
 const { dictationCall } = await import("../src/dictation-call.ts")
-const { getVoiceSession, voiceStore } = await import("../src/session.ts")
+const { getVoiceSession, registerVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } = await import("../src/session.ts")
 const { sounds } = await import("../src/sounds.ts")
-const { clientTools, registerThread, sendToThread } = await import("../src/client-tools.ts")
+const { clientTools, sendToThread } = await import("../src/client-tools.ts")
 const { toast } = await import("sonner")
 
 type Message = { id: string; role: "user" | "assistant"; status?: { type: string }; content: { type: string; text?: string }[] }
@@ -148,7 +148,7 @@ const call = async ({
   const speech = fakeSpeech()
   thread.set(false, user("u0", "Earlier."), answer("a0", "complete", ONE))
   end = dictationCall({ thread: thread as never, steer, dictation: dictation as never, speech: speech as never, interruption, maxSentences })
-  const session = getVoiceSession()!
+  const session = getVoiceSession({ id: thread } as never)!
   await session.startSession({})
   return { thread, dictation, speech, session, mic: () => dictation.sessions.at(-1)! }
 }
@@ -466,11 +466,36 @@ test("a new call says the turn an ended call left paused, once it goes on", asyn
   assert.ok(speech.said().includes(TWO), `said ${JSON.stringify(speech.said())}`)
 })
 
+// A provider's session (the hosted agent's), the page's, which takes a call for any thread; it counts its calls.
+const pageSession = () => {
+  const calls = { started: 0, ended: 0 }
+  const session = {
+    startSession: async () => {
+      calls.started++
+      voiceStore.getState().setRealtimeStatus("connected")
+      return null
+    },
+    endSession: async () => {
+      calls.ended++
+      voiceStore.getState().setRealtimeStatus("disconnected")
+    },
+    sendTextMessage() {},
+    sendContextualUpdate() {},
+    getVolume: () => 0,
+    setMicMuted() {},
+    setAudioMuted() {},
+  }
+  return { calls, unregister: registerVoiceSession(session) }
+}
+const noCredentials = async () => ({})
+
 test("the voice agent's message goes into the running turn and its stop stops it, as the composer's send and Stop do", async () => {
   const thread = fakeThread()
   const steered: string[] = []
   let stopped = 0
-  const unregister = registerThread({
+  const page = pageSession()
+  await startRealtimeSession(noCredentials, {
+    id: thread,
     send: (text) =>
       sendToThread(thread as never, async (text) => {
         steered.push(text)
@@ -487,5 +512,49 @@ test("the voice agent's message goes into the running turn and its stop stops it
   assert.deepEqual([steered, thread.appended], [["Stop that."], ["Now this."]])
   assert.equal(await clientTools.stop(), "ok")
   assert.equal(stopped, 1)
-  unregister()
+  await stopRealtimeSession()
+  page.unregister()
+})
+
+test("the call is the thread's it was started for: the voice agent's words go to that thread, not to another on the page", async () => {
+  const page = pageSession()
+  const sent: string[] = []
+  const a = { id: {}, send: (text: string) => void sent.push(text), stop() {} }
+  await startRealtimeSession(noCredentials, a)
+  await clientTools.message({ text: "For A." })
+  assert.deepEqual(sent, ["For A."])
+  assert.equal(voiceStore.getState().thread, a)
+  await stopRealtimeSession()
+  assert.equal(voiceStore.getState().thread, null, "an ended call is no thread's")
+  assert.equal(await clientTools.message({ text: "To nobody." }), "error (invalid parameters)")
+  page.unregister()
+})
+
+test("a call started for another thread ends the one on: one microphone, one call", async () => {
+  const page = pageSession()
+  const a = { id: {}, send() {}, stop() {} }
+  const b = { id: {}, send() {}, stop() {} }
+  await startRealtimeSession(noCredentials, a)
+  await startRealtimeSession(noCredentials, b)
+  assert.deepEqual(page.calls, { started: 2, ended: 1 })
+  assert.equal(voiceStore.getState().thread, b)
+  assert.equal(voiceStore.getState().realtimeStatus, "connected")
+  await stopRealtimeSession()
+  page.unregister()
+})
+
+test("with its own AI, each thread's call is its own session: started for one thread, the other's is left alone", async () => {
+  const one = fakeThread()
+  const two = fakeThread()
+  const dictations = [fakeDictation(), fakeDictation()]
+  const ends = [one, two].map((thread, i) =>
+    dictationCall({ thread: thread as never, steer: async () => false, dictation: dictations[i] as never, speech: fakeSpeech() as never, interruption: false }),
+  )
+  end = () => ends.forEach((e) => e())
+  await startRealtimeSession(noCredentials, { id: one, send() {}, stop() {} })
+  assert.deepEqual(dictations.map((d) => d.sessions.length), [1, 0], "the first thread's dictation listens")
+  await startRealtimeSession(noCredentials, { id: two, send() {}, stop() {} })
+  assert.deepEqual(dictations.map((d) => d.sessions.length), [1, 1], "then the second's, the first's call ended")
+  assert.ok(dictations[0].sessions[0].cancelled, "the first call stopped listening")
+  assert.equal(voiceStore.getState().thread?.id, two)
 })

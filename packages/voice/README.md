@@ -55,3 +55,15 @@ The demo page shows the call in the composer, laid out like ChatGPT's:
 
 Pass them via `components` to `AgentChat`, `AssistantModal`, or `AssistantSidebar`, and import
 `@harness-ui/voice/voice.css` after harness-ui's stylesheet.
+
+### More than one chat on a page
+
+A page has one call, as it has one microphone, and the call belongs to the thread it was started for, as Happy's
+belongs to a session. Each chat (each `AgentProvider`) draws its own `VoiceCall`. A call started in one shows only
+there, the voice agent's `message` and `stop` reach only that thread, and only its runs are told to the call. Starting
+a call in another chat ends the first. `DictationVoice` is drawn in each chat, since its session is that chat's thread's
+own. `ElevenLabsVoice` is drawn once on the page, since its session takes a call for any thread.
+
+A host with its own controls (the orb) uses `useVoiceCall(credentials)` in the chat: `start`, `end`, and the call as
+that thread sees it (`status`, `state`, `waiting`, and `elsewhere` while another thread has the call).
+`startRealtimeSession(credentials, thread)` takes the thread the call is for.
