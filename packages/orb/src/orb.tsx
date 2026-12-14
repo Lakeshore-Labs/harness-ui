@@ -42,6 +42,7 @@ import {
   type FormProps,
   type State,
 } from "./orb-forms"
+import { OrbAppWindow } from "./orb-app-window"
 import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
 
@@ -62,14 +63,16 @@ function useOrbState(call: OrbCall): State {
   return typing || call.status === "connected" ? "listening" : "idle"
 }
 
-/** The last answer's text, once it is complete: only a complete answer rises as a caption. */
+/** The last answer's text, once it is complete: only a complete answer rises as a caption, and not one with an MCP
+ * app, which opens the conversation, where the app is. */
 function useAnswer() {
   return useAuiState((s) => {
     const m = s.thread.messages.at(-1)
     if (
       s.thread.isRunning ||
       m?.role !== "assistant" ||
-      m.status?.type !== "complete"
+      m.status?.type !== "complete" ||
+      m.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://"))
     )
       return ""
     return m.content
@@ -237,6 +240,8 @@ function OrbChat({
     >
       {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
       {voice?.session}
+      {/* An MCP app that needs room, in a window on the page; under its view, which the answer draws over it. */}
+      <OrbAppWindow />
       {caption ? (
         <figure className="orb-caption" aria-live="polite">
           <p>
@@ -254,9 +259,9 @@ function OrbChat({
           className="orb-talk"
           aria-label="Conversation"
           data-collapsed={folded || caption || undefined}
-          inert={folded || caption}
         >
-          <header className="orb-talk-head">
+          {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
+          <header className="orb-talk-head" inert={folded || caption}>
             <ThreadListPrimitive.New disabled={running}>
               New conversation
             </ThreadListPrimitive.New>
@@ -274,10 +279,12 @@ function OrbChat({
             data-slot="aui_thread-viewport"
             turnAnchor="bottom"
           >
-            <ThreadLoadEarlier />
-            <ThreadPrimitive.Messages>
-              {() => <ThreadMessage />}
-            </ThreadPrimitive.Messages>
+            <div className="orb-messages" inert={folded || caption}>
+              <ThreadLoadEarlier />
+              <ThreadPrimitive.Messages>
+                {() => <ThreadMessage />}
+              </ThreadPrimitive.Messages>
+            </div>
           </ThreadPrimitive.Viewport>
         </section>
       ) : null}

@@ -37,6 +37,7 @@ import { Maximize2Icon, PanelRightIcon } from "lucide-react"
 import { Artifact, ArtifactAction, ArtifactActions, ArtifactClose, ArtifactHeader, ArtifactTitle } from "@harness-ui/ui/components/artifact"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
+import { autoUpdate } from "@floating-ui/dom"
 import { useAppBridgeTools } from "@harness-ui/ui/components/app-bridge-tools"
 import { Button } from "@harness-ui/ui/components/button"
 import { cn } from "@harness-ui/ui/lib/utils"
@@ -76,7 +77,8 @@ const CAPABILITIES = { openLinks: {}, serverTools: {}, serverResources: {}, upda
 
 // The apps' layer in a thread's scroll area, created once and kept as long as it is: just before
 // the composer's footer, so an app paints over the messages (which are positioned) and under the
-// sticky composer, by document order alone. Its containing block is the scroll area. It is not
+// sticky composer, by document order alone; in a scroll area with no footer (a host's own thread,
+// the orb's), after the messages, for the same reason. Its containing block is the scroll area. It is not
 // React's; the scroll area's children are, and React leaves a node it did not make.
 const layers = new WeakMap<HTMLElement, HTMLElement>()
 function layerOf(viewport: HTMLElement | null | undefined) {
@@ -87,7 +89,7 @@ function layerOf(viewport: HTMLElement | null | undefined) {
     layer.style.cssText = "position:absolute;top:0;left:0;width:0;height:0"
     const footer = viewport.querySelector(".aui-thread-viewport-footer")
     if (footer) footer.before(layer)
-    else viewport.prepend(layer)
+    else viewport.append(layer)
     layers.set(viewport, layer)
   }
   return layer
@@ -637,9 +639,13 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
     })
     for (const el of [box, place.current, place.current?.closest(`${VIEWPORT} > *`), pane]) if (el) sized.observe(el)
     window.addEventListener("resize", pin)
+    // Over a pane that moves (a host's window, dragged), pinned again as it moves: Floating UI's autoUpdate, which sees
+    // a move by its layout shift as well as a resize or a scroll.
+    const follow = expanded && pane ? autoUpdate(pane, box, pin) : undefined
     return () => {
       sized.disconnect()
       window.removeEventListener("resize", pin)
+      follow?.()
     }
   }, [ready, layer, box, expanded, pane, id, setWidth])
 
