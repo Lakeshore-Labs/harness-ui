@@ -51,6 +51,8 @@ const sessionFor = (thread: CallThread) => chatSessions.get(thread.id) ?? pageSe
 // person's stop or a newer call ("stopped"), or the call's own failure.
 type Call = { thread: CallThread; session: VoiceSession; prompts: string[]; started: boolean; over: AbortController; unwatch?: () => void }
 let call: Call | null = null
+// The last session's end, which a call starting waits for: a session is not taken again before it has let go.
+let ending: Promise<void> = Promise.resolve()
 
 const ended = { realtimeStatus: "disconnected", realtimeMode: "idle", thread: null } as const
 const on = (c: Call) => !c.over.signal.aborted
@@ -93,11 +95,15 @@ export async function startRealtimeSession(credentials: () => Promise<VoiceSessi
     toast.error("Voice chat couldn't start", { description: "The voice isn't ready yet. Try again in a moment." })
     return null
   }
-  if (call) end(call, "stopped")
+  // The new call is the call first, so a start made while the one before ends (from its session's end) replaces it.
+  const before = call
   const c: Call = { thread, session, prompts: [], started: false, over: new AbortController() }
   call = c
   // Show connecting state immediately so the user sees feedback
   voiceStore.setState({ realtimeStatus: "connecting", realtimeMode: "idle", thread, micMuted: false })
+  if (before) end(before, "stopped")
+  await ending
+  if (!on(c)) return null
   try {
     const config = await credentials()
     if (!on(c)) return null
@@ -130,11 +136,10 @@ function end(c: Call, reason: string) {
   c.unwatch?.()
   if (call === c) call = null
   if (!c.started) return
-  try {
-    void Promise.resolve(c.session.endSession()).catch((error: unknown) => console.error("Failed to stop realtime session:", error))
-  } catch (error) {
-    console.error("Failed to stop realtime session:", error)
-  }
+  // A session that throws as it ends is one that failed to end (then: the throw rejects the promise).
+  ending = Promise.resolve()
+    .then(() => c.session.endSession())
+    .catch((error: unknown) => console.error("Failed to stop realtime session:", error))
 }
 
 /** Ends the call on, whichever thread's. */

@@ -20,7 +20,7 @@ const { getVoiceSession, registerVoiceSession, startRealtimeSession, stopRealtim
 type CallHandle = import("../src/types.ts").CallHandle
 const { sounds } = await import("../src/sounds.ts")
 const { voiceHooks } = await import("../src/hooks.ts")
-const { steerOrAppend } = await import("../../ui/src/lib/steer.ts")
+const { sendToThread } = await import("../src/client-tools.ts")
 const { toast } = await import("sonner")
 
 type Message = { id: string; role: "user" | "assistant"; status?: { type: string }; content: { type: string; text?: string }[] }
@@ -502,7 +502,7 @@ test("the voice agent's message goes into the running turn and its stop stops it
   await startRealtimeSession(noCredentials, {
     id: thread,
     send: (text) =>
-      steerOrAppend(thread as never, async (text) => {
+      sendToThread(thread as never, async (text) => {
         steered.push(text)
         return true
       }, text),
@@ -736,7 +736,7 @@ test("words whose steer comes back refused after the call ended go nowhere", asy
   thread.set(true, user("u1", "Go."), answer("a1", "running", ""))
   let refuse: (steered: boolean) => void = () => {}
   let live = true
-  steerOrAppend(thread as never, () => new Promise<boolean>((ok) => (refuse = ok)), "Late words.", () => live)
+  sendToThread(thread as never, () => new Promise<boolean>((ok) => (refuse = ok)), "Late words.", () => live)
   live = false // the call ended, or another thread was opened, while the steer was on its way
   refuse(false)
   await task()
@@ -773,12 +773,11 @@ test("a call replaced before its session started doesn't end the page session ag
   let ends = 0
   const unregister = registerVoiceSession({ ...pageLike(() => {}), endSession: async () => void ends++ })
   await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} }) // A, connected
-  let release!: () => void
-  const startingB = startRealtimeSession(() => new Promise((ok) => (release = () => ok({}))), { id: {}, send() {}, stop() {} }) // ends A; waits on its credentials
+  const startingB = startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} }) // ends A; waits for it to let go
   const c = { id: {}, send() {}, stop() {} }
   await startRealtimeSession(noCredentials, c) // B never started: nothing more to end
-  release()
-  await startingB
+  assert.equal(await startingB, null)
+  await task()
   assert.deepEqual([ends, voiceStore.getState().thread, voiceStore.getState().realtimeStatus], [1, c, "connected"])
   stopRealtimeSession()
   unregister()
@@ -864,6 +863,7 @@ test("a call that fails, or whose session says it errored, ends its session: non
   handle!.failed(new Error("connection refused"))
   await startRealtimeSession(noCredentials, { id: {}, send() {}, stop() {} })
   handle!.status("error")
+  await task()
   assert.equal(ends, 2)
   unregister()
 })
