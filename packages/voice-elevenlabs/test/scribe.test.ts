@@ -45,11 +45,20 @@ const fakeMicVAD = async (options: {
   }
   mics.push(mic)
   return {
+    // A start that fails does so after opening the microphone, as vad-web's can (its worklet not loaded), which
+    // leaves the microphone open.
     start: async () => {
-      if (!micStarts) throw new Error("no microphone")
+      if (!micStarts) {
+        await options.getStream()
+        throw new Error("no worklet")
+      }
       mic.started = true
     },
-    destroy: async () => void (mic.destroyed = true),
+    // As vad-web 0.0.31's destroy: a MicVAD never started throws, and releases nothing.
+    destroy: async () => {
+      if (!mic.started) throw new Error("MicVAD has null stream, audio context, or processor adapter")
+      mic.destroyed = true
+    },
   }
 }
 
@@ -309,10 +318,13 @@ test("a refused token ends the call", async () => {
 
 test("a microphone that can't start ends the call and is released", async () => {
   micStarts = false
-  const { session, told, mic } = await listen()
+  const track = { readyState: "live", stop: () => void (track.readyState = "ended") }
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [track] }) } })
+  const { session, told } = await listen()
+  delete (navigator as { mediaDevices?: unknown }).mediaDevices
   assert.deepEqual(session.status, { type: "ended", reason: "error" })
   assert.deepEqual(told, [{ end: "" }])
-  assert.equal(mic.destroyed, true)
+  assert.equal(track.readyState, "ended")
 })
 
 test("cancel releases the microphone and the connection and tells no one", async () => {
@@ -327,14 +339,13 @@ test("cancel releases the microphone and the connection and tells no one", async
   assert.equal(sockets[0].readyState, FakeSocket.CLOSED)
 })
 
-test("cancelled while the microphone loads, it is released once loaded and never started", async () => {
+test("cancelled while the microphone loads, it is never started", async () => {
   let loaded!: () => void
   micLoads = new Promise((resolve) => (loaded = resolve))
   const { session, told } = await listen()
   session.cancel()
   loaded()
   await settle()
-  assert.equal(mics[0].destroyed, true)
   assert.equal(mics[0].started, false)
   assert.deepEqual(told, [])
 })
