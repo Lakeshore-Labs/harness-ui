@@ -14,6 +14,9 @@ export interface CallHandle {
   // permission), and goes no further once it is not.
   live(): boolean
   status(status: ConversationStatus | "error"): void
+  // The call could not connect, after its start returned (a provider's connection refused): it ends, and the person
+  // is told, as for a start that throws.
+  failed(error: unknown): void
   mode(mode: ConversationMode): void
   // The voice agent's tools, for the call's thread (a provider's hosted agent calls them).
   tools: { message(parameters: unknown): Promise<string>; stop(): Promise<string> }

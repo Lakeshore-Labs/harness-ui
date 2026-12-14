@@ -42,7 +42,7 @@ const sessionFor = (thread: CallThread) => threadSessions.get(thread.id) ?? page
 
 // The call: its thread, its session, the prompts waiting for a pause (Happy's pendingPrompts, voiceHooks.ts:12, a
 // call's own here, so none outlives it), and whether another start or a stop has taken over from it.
-type Call = { thread: CallThread; session: VoiceSession; prompts: string[]; replaced: boolean }
+type Call = { thread: CallThread; session: VoiceSession; prompts: string[]; replaced: boolean; started: boolean }
 let call: Call | null = null
 
 const ended = { realtimeStatus: "disconnected", realtimeMode: "idle", thread: null } as const
@@ -56,6 +56,12 @@ function handle(c: Call): CallHandle {
         call = null
         voiceStore.setState({ ...ended, realtimeStatus: status })
       } else voiceStore.setState(status === "connecting" ? { realtimeStatus: status, micMuted: false } : { realtimeStatus: status })
+    },
+    failed(error) {
+      if (call !== c) return
+      couldNotStart(error)
+      call = null
+      voiceStore.setState(ended)
     },
     mode(mode) {
       if (call !== c) return
@@ -76,7 +82,7 @@ export async function startRealtimeSession(credentials: () => Promise<VoiceSessi
     return null
   }
   const before = call
-  const c: Call = { thread, session, prompts: [], replaced: false }
+  const c: Call = { thread, session, prompts: [], replaced: false, started: false }
   call = c
   // Show connecting state immediately so the user sees feedback
   voiceStore.setState({ realtimeStatus: "connecting", realtimeMode: "idle", thread, micMuted: false })
@@ -85,11 +91,11 @@ export async function startRealtimeSession(credentials: () => Promise<VoiceSessi
   try {
     const config = await credentials()
     if (call !== c) return null
+    c.started = true
     return await session.startSession(config, handle(c))
   } catch (error) {
     if (c.replaced) return null
-    console.error("Failed to start realtime session:", error)
-    toast.error("Voice chat couldn't start", { description: error instanceof Error ? error.message : String(error) })
+    couldNotStart(error)
     if (call === c) {
       call = null
       voiceStore.setState(ended)
@@ -98,9 +104,16 @@ export async function startRealtimeSession(credentials: () => Promise<VoiceSessi
   }
 }
 
-// Ends a call that has been taken over from: what its session says after is dropped.
+function couldNotStart(error: unknown) {
+  console.error("Failed to start realtime session:", error)
+  toast.error("Voice chat couldn't start", { description: error instanceof Error ? error.message : String(error) })
+}
+
+// Ends a call that has been taken over from: what its session says after is dropped. One whose session was never
+// started has nothing to end (and its session may be the one the next call takes).
 async function end(c: Call) {
   c.replaced = true
+  if (!c.started) return
   try {
     await c.session.endSession()
   } catch (error) {
@@ -108,10 +121,11 @@ async function end(c: Call) {
   }
 }
 
-// RealtimeSession.ts:159-174: ends the call on, whichever thread's. What its session says after is dropped.
-export async function stopRealtimeSession() {
+// RealtimeSession.ts:159-174: ends the call on, whichever thread's, or, given one (currentCall), only that call.
+// What its session says after is dropped.
+export async function stopRealtimeSession(only?: object) {
   const c = call
-  if (!c) return
+  if (!c || (only && c !== only)) return
   call = null
   voiceStore.setState(ended)
   await end(c)
@@ -129,6 +143,9 @@ export function registerVoiceSession(session: VoiceSession, threadId?: object) {
   pageSession = session
   return () => void (pageSession === session && (pageSession = null))
 }
+
+/** The call on, as a token to tell it from a later one (stopRealtimeSession(only), a late send's check). */
+export const currentCall = (): object | null => call
 
 /** The call's session while one is on; else the session a call for the thread would take, or with no thread the page's. */
 export function getVoiceSession(thread?: CallThread): VoiceSession | null {

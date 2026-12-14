@@ -90,7 +90,11 @@ export function dictationCall({
     })
   }
 
-  const send = (text: string) => sendToThread(thread, steer, text)
+  // A steer refused after this call ended (or the thread changed and ended it) sends nothing.
+  const send = (text: string) => {
+    const during = call
+    sendToThread(thread, steer, text, () => during !== null && call === during && during.live())
+  }
 
   const listen = () => {
     const dictating = dictation.listen()

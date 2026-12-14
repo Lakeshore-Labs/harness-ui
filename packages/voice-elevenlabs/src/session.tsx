@@ -28,7 +28,9 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
     // Request microphone permission first
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true })
+      // Asked only for the permission: the SDK opens its own stream, so this one is let go at once.
+      const permission = await navigator.mediaDevices.getUserMedia({ audio: true })
+      for (const track of permission.getTracks()) track.stop()
     } catch (error) {
       console.error("Failed to get microphone permission:", error)
       call.status("error")
@@ -44,16 +46,20 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
     // The mode: the agent speaking, as the SDK says, else the person, by the VAD score (:156-176).
     let agentIsSpeaking = false
+    let connected = false
     let vadSilenceTimer: ReturnType<typeof setTimeout> | null = null
     const callbacks = {
       clientTools: call.tools,
       // The SDK's own status: "disconnecting" is still the call. An error it reports with the connection still open
       // (BaseConversation.js@1.37.1:430) is logged; the call ends when the SDK says it disconnected.
       onStatusChange: ({ status }: { status: string }) => {
+        if (status === "connected") connected = true
         if (status === "connecting" || status === "connected" || status === "disconnected") call.status(status)
         if (status === "disconnected" && vadSilenceTimer) clearTimeout(vadSilenceTimer)
       },
-      onError: (message: string) => console.warn("Realtime voice:", message),
+      // Before it connects, an error is the start failing (the SDK reports a refused connection so, then disconnects):
+      // the call says so. After, it is logged, the call going on until the SDK says it disconnected.
+      onError: (message: string) => (connected ? console.warn("Realtime voice:", message) : call.failed(new Error(message))),
       onModeChange: ({ mode }: { mode: string }) => {
         agentIsSpeaking = mode === "speaking"
         call.mode(agentIsSpeaking ? "agent-speaking" : "idle")
@@ -118,11 +124,19 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
   // @elevenlabs/react 1.23.1's own (dist/conversation/useConversation.d.ts:23,36).
   setMicMuted(muted: boolean): void {
-    conversationInstance?.setMuted(muted)
+    try {
+      conversationInstance?.setMuted(muted)
+    } catch (error) {
+      console.warn("Realtime voice: not muted as the call ends:", error)
+    }
   }
 
   setAudioMuted(muted: boolean): void {
-    conversationInstance?.setVolume({ volume: muted ? 0 : 1 })
+    try {
+      conversationInstance?.setVolume({ volume: muted ? 0 : 1 })
+    } catch (error) {
+      console.warn("Realtime voice: not muted as the call ends:", error)
+    }
   }
 }
 

@@ -1,7 +1,6 @@
 // A voice chat on the open thread, in the composer as ChatGPT's: a start button, then the in-call controls. Mount
 // inside AgentProvider (it uses the thread's runtime) with a provider's session mounted somewhere on the page.
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { useAuiState } from "@assistant-ui/react"
 import { MicIcon, MicOffIcon, Volume2Icon, VolumeXIcon, XIcon } from "lucide-react"
 import { useAgent } from "@harness-ui/ui/components/agent-provider"
 import { TooltipIconButton } from "@harness-ui/ui/components/assistant-ui/elements/tooltip-icon-button"
@@ -17,7 +16,7 @@ import { Persona, type PersonaState, type PersonaVariant } from "@harness-ui/ui/
 import { cn } from "@harness-ui/ui/lib/utils"
 import { sendToThread } from "./client-tools"
 import { voiceHooks } from "./hooks"
-import { getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
+import { currentCall, getVoiceSession, startRealtimeSession, stopRealtimeSession, voiceStore } from "./session"
 import type { CallThread, VoiceSessionConfig } from "./types"
 
 // The orb's colour: Persona draws glint, halo, obsidian and command in --persona-ink (the theme's foreground by
@@ -28,14 +27,15 @@ const ink = "[--persona-ink:var(--color-indigo-500)] dark:[--persona-ink:var(--c
  *  as this thread sees it. A page has one call; started here while another thread has it, that call ends first. Draw
  *  it once per thread: it also tells the call of this thread's runs, and ends the call when it goes. */
 export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
-  const { runtime, steer } = useAgent()
-  // The open thread, by assistant-ui's own id for it, which a new thread keeps when it is saved and takes its server id
-  // (thread-list-runtime: mainThreadId, its remoteId set on it).
-  const open = useAuiState((s) => s.threads.mainThreadId)
-  const openRef = useRef(open)
+  // The open thread by the chat's own key for it (agent-react's threadKey), which a new thread keeps when its first
+  // message saves it, and the same provider as the actions below.
+  const { runtime, steer, threadKey } = useAgent()
+  const keyRef = useRef(threadKey)
+  const runtimeRef = useRef(runtime)
   useLayoutEffect(() => {
-    openRef.current = open
-  }, [open])
+    keyRef.current = threadKey
+    runtimeRef.current = runtime
+  }, [threadKey, runtime])
   // Read when the words are sent, so a new steer doesn't make a new thread for the call.
   const steerRef = useRef(steer)
   useLayoutEffect(() => {
@@ -43,19 +43,20 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
   }, [steer])
   // The voice's tools are the composer's actions: `message` sends as it does (agent-queue.tsx:45-57), into the running
   // turn (ACP steering), else a new turn; `stop` is its Stop (the thread's cancelRun, ACP session/cancel).
-  // Words reach the thread only while the call is still this thread's: a steer refused after the call ended, or after
-  // another thread was opened, sends nothing.
-  const thread = useMemo<CallThread>(() => {
-    const t: CallThread = {
+  // Words reach the thread only while the call that sent them is still on and its thread still open: a steer refused
+  // after the call ended, or another call began, or another thread was opened, sends nothing.
+  const thread = useMemo<CallThread>(
+    () => ({
       id: runtime.thread,
       send: (text) => {
-        const at = openRef.current
-        sendToThread(runtime.thread, (s) => steerRef.current(s), text, () => voiceStore.getState().thread === t && openRef.current === at)
+        const call = currentCall(),
+          at = keyRef.current
+        sendToThread(runtime.thread, (s) => steerRef.current(s), text, () => currentCall() === call && keyRef.current === at)
       },
       stop: () => runtime.thread.cancelRun(),
-    }
-    return t
-  }, [runtime])
+    }),
+    [runtime],
+  )
 
   // A run's end, as agent-react watches it (src/index.ts:350-358): isRunning goes false. It stopped for the
   // person when its last message waits on an interrupt (react-ag-ui AgUiThreadController.ts@0.1.11:911-922, the
@@ -77,24 +78,28 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
 
   // The call is the thread's it was started on: another thread opened in this chat ends it, as leaving a room ends a
   // call in it.
-  const opened = useRef(open)
+  const opened = useRef(threadKey)
   useEffect(() => {
     const was = opened.current
-    opened.current = open
-    if (was !== open && ours(runtime.thread)) void stopRealtimeSession()
-  }, [open, runtime])
+    opened.current = threadKey
+    if (was !== threadKey && ours(runtime.thread)) void stopRealtimeSession()
+  }, [threadKey, runtime])
 
   // A call outlives nothing that shows it: unmounted mid-call (the thread or page goes), its call ends, as the End
-  // button ends it. Another thread's call, or none, is left alone. The end waits a moment, so StrictMode's remount of
-  // the same component keeps the call.
+  // button ends it: that call only, never one begun since, and another thread's, or none, is left alone. The end waits a
+  // moment, so StrictMode's remount of the same component keeps the call; a runtime replaced in place still ends it.
   const mounts = useRef(0)
   useEffect(() => {
     const count = mounts // the latest count, read when the end comes: a remount since has raised it
+    const latest = runtimeRef
     const at = ++count.current
-    return () =>
-      void setTimeout(() => {
-        if (count.current === at && ours(runtime.thread)) void stopRealtimeSession()
-      })
+    return () => {
+      const call = ours(runtime.thread) ? currentCall() : null
+      if (call)
+        setTimeout(() => {
+          if (count.current === at || latest.current !== runtime) void stopRealtimeSession(call)
+        })
+    }
   }, [runtime])
 
   const start = () => void startRealtimeSession(credentials, thread)

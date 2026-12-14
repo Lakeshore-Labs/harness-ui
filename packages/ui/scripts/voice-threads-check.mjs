@@ -32,8 +32,13 @@ try {
   await page.route(/\/agent[ab]\//, (route) => {
     const path = new URL(route.request().url()).pathname.slice("/agenta".length)
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
-    // Thread t1 is there, with nothing in it yet.
+    // Thread t1 is there, with nothing in it yet; a new thread's first message creates t9, whose run answers at once.
     if (path === "/threads/t1") return json({ messages: [], running: false })
+    if (route.request().method() === "POST" && path === "/threads") return json({ id: "t9" })
+    if (path === "/threads/t9/runs") {
+      const events = [{ type: "RUN_STARTED", threadId: "t9", runId: "r1" }, { type: "RUN_FINISHED", threadId: "t9", runId: "r1", outcome: { type: "success" } }]
+      return route.fulfill({ contentType: "text/event-stream", body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") })
+    }
     return path === "/threads" ? json([{ id: "t1", title: "One", running: false }]) : json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
   })
   await page.goto("about:blank")
@@ -85,13 +90,25 @@ try {
     const onNew = shown()
     await agents.b.runtime.threads.switchToThread("t1")
     await wait()
-    return { before, inA, inB, ends: endsAtB, again, switched, call: callAfterSwitch, onNew, fromNew: shown(), last: voiceStore.getState().realtimeStatus }
+    const fromNew = shown()
+    const last = voiceStore.getState().realtimeStatus
+    // A new thread again, a call on it, and its first message, which saves it (POST /threads): the same thread, so the
+    // call goes on.
+    await agents.b.runtime.threads.switchToNewThread()
+    await wait()
+    document.querySelector("#b button").click()
+    await wait()
+    agents.b.runtime.thread.append({ role: "user", content: [{ type: "text", text: "Hello." }] })
+    for (let i = 0; i < 30 && agents.b.threadId !== "t9"; i++) await wait()
+    await wait()
+    return { before, inA, inB, ends: endsAtB, again, switched, call: callAfterSwitch, onNew, fromNew, last, saved: agents.b.threadId, afterSave: shown(), callAfterSave: voiceStore.getState().realtimeStatus }
   }, { ui: resolve(ui, "src"), voice: resolve(ui, "../voice/src") })
   check("two chats, no call: both offer one", got.before.join() === "start,start", got)
   check("a call started in the first chat is that chat's: the other still offers one", got.inA.join() === "call,start", got)
   check("a call started in the second ends the first's: one call on the page", got.inB.join() === "start,call" && got.ends === 1, got)
   check("another thread opened in a chat ends that chat's call, which was the first thread's", got.again.join() === "call,start" && got.switched.join() === "start,start" && got.call === "disconnected", got)
   check("a saved thread opened in a chat whose call began on a new thread ends that call too", got.onNew.join() === "start,call" && got.fromNew.join() === "start,start" && got.last === "disconnected", got)
+  check("a new thread saved by its first message is the same thread: its call goes on", got.saved === "t9" && got.afterSave.join() === "start,call" && got.callAfterSave === "connected", got)
 } finally {
   await browser.close()
   vite.kill()
