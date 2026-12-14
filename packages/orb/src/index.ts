@@ -1,5 +1,6 @@
 // @harness-ui/orb: the chat as an orb, over harness-ui's AgentProvider, and the shapes it may take.
-export { Orb, Glass, type OrbCall, type OrbProps, type OrbVoice } from "./orb"
+export { Orb, Glass, type Corner, type OrbCall, type OrbProps, type OrbVoice } from "./orb"
+export { OrbLayer } from "./orb-layer"
 export type { MenuOptions } from "./orb-menu"
 export {
   Rings,

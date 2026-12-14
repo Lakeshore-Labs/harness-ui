@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
   type ReactNode,
 } from "react"
 import {
@@ -50,6 +51,7 @@ import {
   type State,
 } from "./orb-forms"
 import { OrbAppWindow } from "./orb-app-window"
+import { useOrbStack } from "./orb-layer"
 import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
 
@@ -103,8 +105,10 @@ const savedCorner = (key: string): Corner => {
     return "br"
   }
 }
-// Away from the corner: up from a bottom corner, down from a top one, along the orb's side.
+// Away from the corner: up from a bottom corner, down from a top one, along the orb's side; with another orb stacked
+// that way (OrbLayer), out to the side, along the corner's edge.
 const PLACEMENT: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
+const BESIDE: Record<Corner, Placement> = { br: "left-end", bl: "right-end", tr: "left-start", tl: "right-start" }
 
 /** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
  * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
@@ -179,6 +183,9 @@ function OrbChat({
   const layer = useRef<HTMLDivElement>(null)
   const [corner, setCorner] = useState(() => savedCorner(spotKey))
   const dragging = useDragControls()
+  // Past the other orbs docked in this corner (OrbLayer), along its edge.
+  const cluster = useRef<HTMLDivElement>(null)
+  const { offset: stacked, covered } = useOrbStack(corner, cluster, docked)
   const drop = () => {
     const room = layer.current!.getBoundingClientRect()
     const eye = layer.current!.querySelector(".orb-handle")!.getBoundingClientRect()
@@ -201,7 +208,7 @@ function OrbChat({
     update,
   } = useFloating({
     strategy: "fixed",
-    placement: PLACEMENT[corner],
+    placement: (covered ? BESIDE : PLACEMENT)[corner],
     transform: false,
     whileElementsMounted: docked ? autoUpdate : undefined,
     middleware: [
@@ -227,6 +234,7 @@ function OrbChat({
       data-harness-ui-private
       className={`orb-layer ${docked ? "docked" : ""}`}
       data-corner={docked ? corner : undefined}
+      style={stacked ? ({ "--orb-stack": `${stacked}px` } as CSSProperties) : undefined}
     >
       {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
       {voice?.session}
@@ -305,7 +313,10 @@ function OrbChat({
         ) : null}
       </div>
       <motion.div
-        ref={setReference}
+        ref={(el: HTMLDivElement | null) => {
+          cluster.current = el
+          setReference(el)
+        }}
         className="orb"
         layout
         drag={docked}
@@ -313,8 +324,6 @@ function OrbChat({
         dragListener={false}
         dragMomentum={false}
         dragSnapToOrigin
-        dragConstraints={layer}
-        dragElastic={0.1}
         onDrag={update}
         onDragStart={() => (document.documentElement.dataset.orbDragging = "")}
         onDragEnd={() => {

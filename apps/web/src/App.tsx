@@ -8,7 +8,7 @@ import { voiceStore } from "@harness-ui/voice"
 
 // Demo host app: the only configuration is the agent backend's URL.
 // It keeps the open thread in the page URL (?thread=) so a reload reopens it, and shows each
-// layout (?layout=page|sidebar|modal|orb).
+// layout (?layout=page|sidebar|modal|orb|orbs).
 const params = new URLSearchParams(location.search)
 const url = params.get("url") ?? import.meta.env.VITE_AGENT_URL ?? "/agent"
 const layout = params.get("layout") ?? "page"
@@ -58,6 +58,7 @@ function ComposerAside() {
   return <Suspense><LazyVoiceOrb /></Suspense>
 }
 const OrbChat = lazy(() => import("./orb"))
+const OrbsChat = lazy(() => import("./orb").then((m) => ({ default: m.OrbsChat })))
 const composerVoice = { ComposerVoice, ComposerAside, AssistantByline: params.has("picker") ? HarnessByline : undefined }
 const startThread = params.has("picker") ? () => location.assign(locationFor()) : undefined
 // While a voice call is on, each run tells the agent so; what that means for the answer is the backend's to say (the
@@ -76,6 +77,16 @@ export function App() {
 }
 
 function Main({ backend = url }: { backend?: string }) {
+  // Two chats, each its own provider and its own new thread (the page's ?thread= is the one chat's of the other layouts).
+  if (layout === "orbs")
+    return (
+      <>
+        <HostPage />
+        <Suspense>
+          <OrbsChat provider={{ ...options, url: backend, threadId: undefined, onThreadChange: undefined }} url2={params.get("url2") ?? undefined} />
+        </Suspense>
+      </>
+    )
   if (layout === "page")
     return (
       <div className={params.has("picker") ? "h-full" : "h-dvh"}>
