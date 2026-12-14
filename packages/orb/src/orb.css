@@ -132,8 +132,9 @@
 .orb-messages { display: flex; flex-direction: column; gap: 18px; }
 
 /* ---------- an MCP app's window ---------- */
-/* Over the page, under the app's view (z-index 20 in this layer, mcp-apps.tsx), which is pinned over its body. */
-.orb-layer > .orb-window-room { position: fixed; inset: 8px; z-index: 10; pointer-events: none; }
+/* Over the page, under the app's view, which is pinned over its body (mcp-apps.tsx). */
+/* Before what rises over the orb in the layer, so the app's view, drawn from its answer there, paints over it. */
+.orb-layer > .orb-window-room { position: fixed; inset: 8px; pointer-events: none; }
 .orb-window { position: absolute; top: max(24px, 8vh); left: 50%; translate: -50% 0; display: flex; flex-direction: column; min-width: 0; pointer-events: auto;
   border-radius: var(--card-r, 14px); overflow: hidden; background: var(--menu-bg, var(--popover)); color: var(--g-ink);
   border: 1px solid var(--g-edge); box-shadow: 0 24px 80px -24px rgb(0 0 0 / .45), var(--g-shadow); }
@@ -157,20 +158,26 @@
 .orb-caption button { padding: 4px 12px; border-radius: 999px; border: 0; background: var(--g-fill); color: var(--g-ink-2); font: 500 12px var(--g-font); cursor: pointer; }
 .orb-caption button:hover { background: var(--g-fill-2); color: var(--g-ink); }
 
-/* ---------- docked: with a window open, the orb rests bottom-right above the chrome ---------- */
-.orb-layer.docked { top: auto; left: auto; align-items: flex-end; padding: 14px 40px 14px 20px; max-height: 50dvh; }
-/* Dragged to the upper half, the conversation opens below the orb; to the left half, the orb leads on the left. */
-.orb-layer.docked.below { flex-direction: column-reverse; }
-.orb-layer.docked.rightward { align-items: flex-start; padding: 14px 20px 14px 40px; }
-.orb-layer.docked.rightward .orb { flex-direction: row; }
+/* ---------- docked: in a corner of its box ---------- */
+/* The orb rests in its corner (data-corner), on the box's edge side of its prompt; what rises over it is placed by
+   Floating UI (orb.tsx), within the room it reports (--avail-w, --avail-h). At the centre it is in the flow. */
+.orb-layer.docked { padding: 14px 20px; }
+.orb-layer.docked[data-corner^="b"] { justify-content: flex-end; }
+.orb-layer.docked[data-corner^="t"] { justify-content: flex-start; }
+.orb-layer.docked[data-corner$="r"] { align-items: flex-end; }
+.orb-layer.docked[data-corner$="l"] { align-items: flex-start; }
+.orb-layer.docked .orb { min-height: 82px; flex-direction: row-reverse; align-items: center; gap: 8px; }
+.orb-layer.docked[data-corner$="l"] .orb { flex-direction: row; }
 .orb-layer.docked .orb-handle { cursor: grab; touch-action: none; }
 .orb-layer.docked .orb-handle:active { cursor: grabbing; }
-.orb-layer.docked .orb { min-height: 82px; flex-direction: row-reverse; align-items: center; gap: 8px; animation: g-dock .5s var(--g-ease); }
 .orb-layer.docked .orb-prompt { width: 360px; }
-.orb-layer.docked .orb-talk { width: min(460px, 90vw); background: var(--menu-bg, var(--popover)); }
-.orb-layer.docked.below .orb-talk { margin: 8px 0 0; }
-.orb-layer.docked .orb-caption { max-width: min(420px, 90vw); margin-right: 4px; background: var(--menu-bg, var(--popover)); text-align: left; }
-@keyframes g-dock { from { opacity: 0; transform: translate(-30px, -30px) scale(.92); } }
+.orb-layer:not(.docked) .orb-above { display: contents; }
+.orb-layer.docked .orb-above { position: fixed; display: flex; flex-direction: column; align-items: flex-end; max-width: var(--avail-w, 90vw); }
+.orb-layer.docked[data-corner$="l"] .orb-above { align-items: flex-start; }
+.orb-layer.docked .orb-talk { width: min(460px, var(--avail-w, 90vw)); max-height: min(70dvh, var(--avail-h, 50dvh)); margin: 0; }
+.orb-layer.docked .orb-talk::before { background: var(--menu-bg, var(--popover)); }
+.orb-layer.docked .orb-caption { max-width: min(420px, var(--avail-w, 90vw)); margin: 0; background: var(--menu-bg, var(--popover)); text-align: left; }
+.orb-layer.docked .orb-unfold { margin: 0; }
 
 @container (max-height: 710px) { .orb-greeting h1 { font-size: 36px; } }
 @container (max-height: 600px) {

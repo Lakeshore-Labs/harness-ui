@@ -10,8 +10,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react"
 import {
@@ -34,8 +32,17 @@ import { ComposerAttachments } from "@harness-ui/ui/components/assistant-ui/elem
 import { ComposerQuotePreview } from "@harness-ui/ui/components/assistant-ui/elements/quote.aui"
 import { getVoiceSession, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
 import { animate, stagger } from "motion"
+import { motion, useDragControls } from "motion/react"
 import {
-  clamp,
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  size,
+  useFloating,
+  type Placement,
+} from "@floating-ui/react-dom"
+import {
   useLean,
   useReducedMotion,
   useTurnRate,
@@ -84,22 +91,20 @@ function useAnswer() {
 // An answer this long or shorter is a caption; a longer one opens the conversation.
 const SHORT = 240
 
-/** Where the person dragged the docked orb, held by its box's edges nearest it, so what opens beside it grows
- * away from them: in the upper half it is held by its top and its conversation opens below it; in the left half, by
- * its left. x and y are its distance from those edges. */
-type Spot = { x: number; y: number; below: boolean; rightward: boolean }
-const savedSpot = (key: string): Spot | undefined => {
+/** The corner of its box the docked orb rests in: dropped, it snaps to the nearest, as a picture-in-picture window or
+ * a chat launcher does; what rises over it opens away from that corner. */
+export type Corner = "br" | "bl" | "tr" | "tl"
+const CORNERS: Corner[] = ["br", "bl", "tr", "tl"]
+const savedCorner = (key: string): Corner => {
   try {
-    const s = JSON.parse(localStorage.getItem(key) ?? "null")
-    return typeof s?.x === "number" && typeof s?.y === "number" ? s : undefined
+    const c = localStorage.getItem(key) as Corner | null
+    return c && CORNERS.includes(c) ? c : "br"
   } catch {
-    return undefined
+    return "br"
   }
 }
-const styleOf = ({ x, y, below, rightward }: Spot): CSSProperties => ({
-  ...(rightward ? { left: x, right: "auto" } : { right: x }),
-  ...(below ? { top: y, bottom: "auto" } : { bottom: y }),
-})
+// Away from the corner: up from a bottom corner, down from a top one, along the orb's side.
+const PLACEMENT: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
 
 /** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
  * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
@@ -116,7 +121,7 @@ export type OrbProps = {
   form?: ComponentType<FormProps>
   /** Rests in a corner of its box, to be dragged, instead of at its centre. */
   docked?: boolean
-  /** Where the docked orb is kept, in localStorage, once dragged. */
+  /** Where the docked orb's corner is kept, in localStorage, once it is dragged to another. */
   spotKey?: string
   /** Where the menu is drawn; the body when none. */
   container?: HTMLElement
@@ -169,64 +174,49 @@ function OrbChat({
   const answer = useAnswer()
   const caption =
     !!answer && answer.length <= SHORT && !error && !expanded && !folded
-  // Docked, the orb is moved by dragging the orb itself, kept inside its box, and stays where it is dropped.
+  // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
+  // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
-  const [spot, setSpot] = useState(() => savedSpot(spotKey))
-  const drag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!docked || e.button !== 0) return
-    e.preventDefault()
-    const handle = e.currentTarget,
-      el = layer.current!
-    const room = el.parentElement!.getBoundingClientRect(),
-      box = el.getBoundingClientRect()
-    const from = {
-      x: e.clientX,
-      y: e.clientY,
-      left: box.left - room.left,
-      top: box.top - room.top,
+  const [corner, setCorner] = useState(() => savedCorner(spotKey))
+  const dragging = useDragControls()
+  const drop = () => {
+    const room = layer.current!.getBoundingClientRect()
+    const eye = layer.current!.querySelector(".orb-handle")!.getBoundingClientRect()
+    const x = eye.left + eye.width / 2 - room.left,
+      y = eye.top + eye.height / 2 - room.top
+    const next = `${y < room.height / 2 ? "t" : "b"}${x < room.width / 2 ? "l" : "r"}` as Corner
+    setCorner(next)
+    try {
+      localStorage.setItem(spotKey, next)
+    } catch {
+      // no storage: the corner lasts the page
     }
-    const at = (m: { clientX: number; clientY: number }): Spot => {
-      const left = clamp(
-        from.left + m.clientX - from.x,
-        0,
-        Math.max(0, room.width - box.width)
-      )
-      const top = clamp(
-        from.top + m.clientY - from.y,
-        0,
-        Math.max(0, room.height - box.height)
-      )
-      const below = top + box.height / 2 < room.height / 2,
-        rightward = left + box.width / 2 < room.width / 2
-      return {
-        x: rightward ? left : room.width - left - box.width,
-        y: below ? top : room.height - top - box.height,
-        below,
-        rightward,
-      }
-    }
-    handle.setPointerCapture(e.pointerId)
-    const move = (m: PointerEvent) => setSpot(at(m))
-    const up = (m: PointerEvent) => {
-      const dropped = at(m)
-      setSpot(dropped)
-      try {
-        localStorage.setItem(spotKey, JSON.stringify(dropped))
-      } catch {
-        // no storage: the spot lasts the page
-      }
-    }
-    // Capture is lost after pointerup and after pointercancel alike, so the listeners go either way.
-    const done = () => {
-      handle.removeEventListener("pointermove", move)
-      handle.removeEventListener("pointerup", up)
-      handle.removeEventListener("lostpointercapture", done)
-    }
-    handle.addEventListener("pointermove", move)
-    handle.addEventListener("pointerup", up)
-    handle.addEventListener("lostpointercapture", done)
   }
-  const placed = docked && spot
+  // What rises over the docked orb is placed by Floating UI against it: opened away from its corner, flipped, shifted
+  // or made smaller only when the screen has no room there. Not by a transform, which would hold an MCP app open in
+  // its window inside it.
+  const {
+    refs: { setReference, setFloating },
+    floatingStyles,
+    update,
+  } = useFloating({
+    strategy: "fixed",
+    placement: PLACEMENT[corner],
+    transform: false,
+    whileElementsMounted: docked ? autoUpdate : undefined,
+    middleware: [
+      offset(10),
+      flip({ padding: 12 }),
+      shift({ padding: 12 }),
+      size({
+        padding: 12,
+        apply({ availableWidth, availableHeight, elements }) {
+          elements.floating.style.setProperty("--avail-w", `${Math.max(300, availableWidth)}px`)
+          elements.floating.style.setProperty("--avail-h", `${Math.max(160, availableHeight)}px`)
+        },
+      }),
+    ],
+  })
   const onCall = call.status === "connecting" || call.status === "connected"
   const toggleCall = voice && (() => (onCall ? call.end() : call.start()))
   const stopSpeaking = () => getVoiceSession()?.stopSpeaking?.()
@@ -235,79 +225,103 @@ function OrbChat({
     <div
       ref={layer}
       data-harness-ui-private
-      className={`orb-layer ${docked ? "docked" : ""} ${placed && spot.below ? "below" : ""} ${placed && spot.rightward ? "rightward" : ""}`}
-      style={placed ? styleOf(spot) : undefined}
+      className={`orb-layer ${docked ? "docked" : ""}`}
+      data-corner={docked ? corner : undefined}
     >
       {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
       {voice?.session}
       {/* An MCP app that needs room, in a window on the page; under its view, which the answer draws over it. */}
       <OrbAppWindow />
-      {caption ? (
-        <figure className="orb-caption" aria-live="polite">
-          <p>
-            <Reveal text={answer} ms={28} />
-          </p>
-          <button type="button" onClick={() => setExpandedAt(last)}>
+      {/* What rises over the orb: the greeting, a caption, the conversation, or the button that brings it back. */}
+      <div
+        ref={docked ? setFloating : undefined}
+        className="orb-above"
+        style={docked ? floatingStyles : undefined}
+      >
+        {caption ? (
+          <figure className="orb-caption" aria-live="polite">
+            <p>
+              <Reveal text={answer} ms={28} />
+            </p>
+            <button type="button" onClick={() => setExpandedAt(last)}>
+              Show conversation
+            </button>
+          </figure>
+        ) : null}
+        {/* Folded or under a caption, the conversation is collapsed, not removed: an MCP app open in its window is
+            drawn from its answer (mcp-apps.tsx), so the answer stays. */}
+        {!empty ? (
+          <section
+            className="orb-talk"
+            aria-label="Conversation"
+            data-collapsed={folded || caption || undefined}
+          >
+            {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
+            <header className="orb-talk-head" inert={folded || caption}>
+              <ThreadListPrimitive.New disabled={running}>
+                New conversation
+              </ThreadListPrimitive.New>
+              <button
+                type="button"
+                onClick={() => setFoldedAt(last)}
+                aria-label="Hide the conversation"
+              >
+                Hide
+              </button>
+            </header>
+            {/* The thread's scroll area, where its MCP apps are placed (mcp-apps.tsx finds it by its data-slot). */}
+            <ThreadPrimitive.Viewport
+              className="orb-scroll"
+              data-slot="aui_thread-viewport"
+              turnAnchor="bottom"
+            >
+              <div className="orb-messages" inert={folded || caption}>
+                <ThreadLoadEarlier />
+                <ThreadPrimitive.Messages>
+                  {() => <ThreadMessage />}
+                </ThreadPrimitive.Messages>
+              </div>
+            </ThreadPrimitive.Viewport>
+          </section>
+        ) : null}
+        {empty && !docked ? (
+          <div className="orb-greeting">
+            <h1>
+              <Reveal text={name} ms={90} />
+            </h1>
+            <p>
+              <Reveal text={greeting()} ms={35} />
+            </p>
+          </div>
+        ) : null}
+        {folded && !empty ? (
+          <button
+            type="button"
+            className="orb-unfold"
+            onClick={() => setFoldedAt(undefined)}
+          >
             Show conversation
           </button>
-        </figure>
-      ) : null}
-      {/* Folded or under a caption, the conversation is collapsed, not removed: an MCP app open in its window is
-          drawn from its answer (mcp-apps.tsx), so the answer stays. */}
-      {!empty ? (
-        <section
-          className="orb-talk"
-          aria-label="Conversation"
-          data-collapsed={folded || caption || undefined}
-        >
-          {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
-          <header className="orb-talk-head" inert={folded || caption}>
-            <ThreadListPrimitive.New disabled={running}>
-              New conversation
-            </ThreadListPrimitive.New>
-            <button
-              type="button"
-              onClick={() => setFoldedAt(last)}
-              aria-label="Hide the conversation"
-            >
-              Hide
-            </button>
-          </header>
-          {/* The thread's scroll area, where its MCP apps are placed (mcp-apps.tsx finds it by its data-slot). */}
-          <ThreadPrimitive.Viewport
-            className="orb-scroll"
-            data-slot="aui_thread-viewport"
-            turnAnchor="bottom"
-          >
-            <div className="orb-messages" inert={folded || caption}>
-              <ThreadLoadEarlier />
-              <ThreadPrimitive.Messages>
-                {() => <ThreadMessage />}
-              </ThreadPrimitive.Messages>
-            </div>
-          </ThreadPrimitive.Viewport>
-        </section>
-      ) : null}
-      {empty && !docked ? (
-        <div className="orb-greeting">
-          <h1>
-            <Reveal text={name} ms={90} />
-          </h1>
-          <p>
-            <Reveal text={greeting()} ms={35} />
-          </p>
-        </div>
-      ) : null}
-      {folded && !empty ? (
-        <button
-          type="button"
-          className="orb-unfold"
-          onClick={() => setFoldedAt(undefined)}
-        >
-          Show conversation
-        </button>
-      ) : null}
-      <div className="orb">
+        ) : null}
+      </div>
+      <motion.div
+        ref={setReference}
+        className="orb"
+        layout
+        drag={docked}
+        dragControls={dragging}
+        dragListener={false}
+        dragMomentum={false}
+        dragSnapToOrigin
+        dragConstraints={layer}
+        dragElastic={0.1}
+        onDrag={update}
+        onDragStart={() => (document.documentElement.dataset.orbDragging = "")}
+        onDragEnd={() => {
+          delete document.documentElement.dataset.orbDragging
+          drop()
+        }}
+      >
         {/* Double-clicking the orb starts a call, or ends the one on; a click while it speaks stops the speech, as
             harness-ui's call orb does. Enter does what a double-click does. */}
         <div className="orb-sky">
@@ -333,7 +347,11 @@ function OrbChat({
                 .filter(Boolean)
                 .join(", ") || undefined
             }
-            onPointerDown={drag}
+            onPointerDown={(e) => {
+              if (!docked || e.button !== 0) return
+              e.preventDefault() // no text selected as it moves; its click and double-click still come
+              dragging.start(e)
+            }}
             onClick={call.state === "speaking" ? stopSpeaking : undefined}
             onDoubleClick={toggleCall}
             onKeyDown={(e) => {
@@ -380,7 +398,7 @@ function OrbChat({
               {/* At the centre there is room below the prompt; docked, the menu opens away from the edge. */}
               <OrbMenu
                 name={name}
-                side={docked && !(placed && spot.below) ? "top" : "bottom"}
+                side={docked && corner[0] === "b" ? "top" : "bottom"}
                 container={container}
                 options={options}
                 call={voice ? call : undefined}
@@ -393,7 +411,7 @@ function OrbChat({
             </ComposerPrimitive.AttachmentDropzone>
           </ComposerPrimitive.Root>
         </ComposerPrimitive.TriggerPopoverRoot>
-      </div>
+      </motion.div>
     </div>
   )
 }

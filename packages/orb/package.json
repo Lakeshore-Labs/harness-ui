@@ -12,7 +12,7 @@
     "./orb.css": "./src/orb.css"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/react-dom": "^2.1.9",
     "lucide-react": "^1.77.0",
     "motion": "^14.0.0"
   },
