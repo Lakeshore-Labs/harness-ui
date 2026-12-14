@@ -98,7 +98,7 @@ serves it) there is no such limit.
 
 The Go side is an `agent.Agent` on a harness's stdio and a `server.Handler` that serves the routes; the page uses
 `@harness-ui/react` for the connection and `@harness-ui/ui` for the components. [docs/embedding.md](docs/embedding.md)
-covers the Go server, the React packages, MCP Apps and page tools, and voice.
+covers the Go server, the React packages, MCP Apps and page tools, voice, and the orb.
 
 ## CLI flags
 

@@ -8,7 +8,7 @@ import { voiceStore } from "@harness-ui/voice"
 
 // Demo host app: the only configuration is the agent backend's URL.
 // It keeps the open thread in the page URL (?thread=) so a reload reopens it, and shows each
-// layout (?layout=page|sidebar|modal).
+// layout (?layout=page|sidebar|modal|orb|orbs).
 const params = new URLSearchParams(location.search)
 const url = params.get("url") ?? import.meta.env.VITE_AGENT_URL ?? "/agent"
 const layout = params.get("layout") ?? "page"
@@ -51,12 +51,15 @@ const mcpAppsSandboxUrl = import.meta.env.VITE_SANDBOX_URL ?? `${location.protoc
 // that can't start ends.
 const Voice = lazy(() => import("./voice"))
 const LazyVoiceOrb = lazy(() => import("./voice").then((m) => ({ default: m.VoiceOrb })))
+const PageVoice = lazy(() => import("./voice").then((m) => ({ default: m.PageVoice })))
 function ComposerVoice({ children }: { children?: ReactNode }) {
   return <Suspense fallback={children}><Voice>{children}</Voice></Suspense>
 }
 function ComposerAside() {
   return <Suspense><LazyVoiceOrb /></Suspense>
 }
+const OrbChat = lazy(() => import("./orb"))
+const OrbsChat = lazy(() => import("./orb").then((m) => ({ default: m.OrbsChat })))
 const composerVoice = { ComposerVoice, ComposerAside, AssistantByline: params.has("picker") ? HarnessByline : undefined }
 const startThread = params.has("picker") ? () => location.assign(locationFor()) : undefined
 // While a voice call is on, each run tells the agent so; what that means for the answer is the backend's to say (the
@@ -69,12 +72,28 @@ export function App() {
   return (
     <>
       {params.has("picker") ? <HarnessPicker>{(backend) => <Main backend={backend} />}</HarnessPicker> : <Main />}
+      {params.get("voice") === "agent" && (
+        <Suspense>
+          <PageVoice />
+        </Suspense>
+      )}
       <Toaster />
     </>
   )
 }
 
 function Main({ backend = url }: { backend?: string }) {
+  // Two chats, each its own provider and its own new thread (the page's ?thread= is the one chat's of the other layouts).
+  if (layout === "orbs")
+    return (
+      <>
+        <HostPage />
+        <Suspense>
+          {/* Not the page's getRunContext: it says a call is on to every chat on the page, and a call is one chat's. */}
+          <OrbsChat provider={{ ...options, url: backend, threadId: undefined, onThreadChange: undefined, getRunContext: undefined }} url2={params.get("url2") ?? undefined} />
+        </Suspense>
+      </>
+    )
   if (layout === "page")
     return (
       <div className={params.has("picker") ? "h-full" : "h-dvh"}>
@@ -89,6 +108,13 @@ function Main({ backend = url }: { backend?: string }) {
             <HostPage />
           </AssistantSidebar>
         </div>
+      ) : layout === "orb" ? (
+        <>
+          <HostPage />
+          <Suspense>
+            <OrbChat />
+          </Suspense>
+        </>
       ) : (
         <>
           <HostPage />

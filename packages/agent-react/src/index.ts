@@ -209,6 +209,12 @@ export function useAgentRuntime(options: AgentOptions) {
     };
   }, [agent]);
   const [threadId, setThreadId] = useState(agent.threadId);
+  // Which thread is open, as the page sees it: another thread opened (from the list, a new one, one not found) is
+  // another key; a new thread saved by its first message keeps its key, its id going from "" to the server's.
+  const [threadKey, setThreadKey] = useState(0);
+  const keyRef = useRef(0); // the key now, read by a save that ends later
+  // The key as it is this moment, before React draws it: what a send already on its way checks.
+  const threadKeyNow = useCallback(() => keyRef.current, []);
   const [threads, setThreads] = useState<DurableThreadSummary[]>([]);
   // The agent's prompt suggestions (ACP) as assistant-ui's follow-up suggestions.
   const [suggestions, setSuggestions] = useState<ThreadSuggestion[]>([]);
@@ -236,9 +242,13 @@ export function useAgentRuntime(options: AgentOptions) {
   }, [agent]);
   useEffect(refreshThreads, [refreshThreads]);
   const select = useCallback(
-    (id: string) => {
+    (id: string, saved = false, fresh = false) => {
+      // Another thread is another key; the open thread opened again (a list load answered twice) is not; a new thread
+      // is always another, even from a new thread (both "").
+      const another = !saved && (fresh || id !== agent.threadId);
       agent.open(id);
       setThreadId(id);
+      if (another) setThreadKey(++keyRef.current);
       setSuggestions([]); // the last thread's
       host.current.onThreadChange?.(id);
     },
@@ -251,10 +261,12 @@ export function useAgentRuntime(options: AgentOptions) {
   // Its session starts with the config options the new thread showed (GET /options), as set.
   const create = useCallback(async (state: unknown) => {
     const configOptions = (state as AgentState | undefined)?.configOptions;
+    const opened = keyRef.current;
     const response = await call(`${url}/threads`, "POST", { ...(await agent.opening()), ...(configOptions && { configOptions }) });
     const id = ((await response.json()) as { id: string }).id;
     setError(undefined);
-    select(id);
+    // The same thread, now saved, unless another was opened while it was being saved: then opening it is a switch.
+    select(id, keyRef.current === opened);
     refreshThreads(); // the list shows it now, not at the run's end
     return id;
   }, [url, select, call, agent, refreshThreads]);
@@ -263,7 +275,7 @@ export function useAgentRuntime(options: AgentOptions) {
   });
   const newThread = useCallback(() => {
     setError(undefined);
-    select("");
+    select("", false, true);
   }, [select]);
   // A thread the server doesn't have (404: deleted, or not the user's) is said, and a new one opens.
   const notFound = useCallback(() => {
@@ -439,7 +451,7 @@ export function useAgentRuntime(options: AgentOptions) {
     });
   }, [runtime, refreshThreads]);
 
-  return { authRequired, signedIn: () => (setAuthRequired(false), setError(undefined), refreshThreads()), runtime, agent, threadId, onSuggestions: setSuggestions, onError: failed, error, dismissError: () => setError(undefined), reconnecting, onReconnecting: setReconnecting, steer, fork, capabilities, fetch: agent.fetch, opening: agent.opening };
+  return { authRequired, signedIn: () => (setAuthRequired(false), setError(undefined), refreshThreads()), runtime, agent, threadId, threadKey, threadKeyNow, onSuggestions: setSuggestions, onError: failed, error, dismissError: () => setError(undefined), reconnecting, onReconnecting: setReconnecting, steer, fork, capabilities, fetch: agent.fetch, opening: agent.opening };
 }
 
 // AG-UI interrupts other than approvals (e.g. elicitation). Experimental in

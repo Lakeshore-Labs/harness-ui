@@ -6,9 +6,10 @@ import { sendToThread } from "./client-tools"
 import { registerVoiceSession, voiceStore } from "./session"
 import { sounds, WORKING_EVERY_MS } from "./sounds"
 import { sentencesToSay } from "./spoken"
-import type { PausableDictation, VoiceSession } from "./types"
+import type { CallHandle, PausableDictation, VoiceSession } from "./types"
 
-// Registers the call's VoiceSession, which VoiceCall and VoiceOrb drive, and returns what ends it.
+// Registers the thread's VoiceSession, which VoiceCall and VoiceOrb drive for a call on that thread, and returns what
+// ends it.
 export function dictationCall({
   thread,
   steer,
@@ -27,7 +28,12 @@ export function dictationCall({
   maxSentences?: number
 }): () => void {
   const composer = thread.composer
-  const { setRealtimeStatus, setRealtimeMode } = voiceStore.getState()
+  // The call this session is in, which it reports to, while it is in one; and whether its chat has gone (a start
+  // still pending then goes no further).
+  let call: CallHandle | null = null
+  let disposed = false
+  const setRealtimeStatus = (status: "connecting" | "connected" | "disconnected") => call?.status(status)
+  const setRealtimeMode = (mode: "idle" | "agent-speaking" | "user-speaking") => call?.mode(mode)
   let active = false
   let audioMuted = false
   let before = new Set<string>() // messages there when the call started, never said
@@ -84,7 +90,13 @@ export function dictationCall({
     })
   }
 
-  const send = (text: string) => sendToThread(thread, steer, text)
+  // Words go only while the call is on its own conversation (CallHandle.live): not once it has ended or another
+  // thread is open, also when a steer comes back refused.
+  const send = (text: string) => {
+    const during = call
+    const live = () => during !== null && call === during && during.live()
+    if (live()) sendToThread(thread, steer, text, live)
+  }
 
   const listen = () => {
     const dictating = dictation.listen()
@@ -130,7 +142,12 @@ export function dictationCall({
   }
 
   const session: VoiceSession = {
-    async startSession() {
+    async startSession(_config, handle) {
+      if (disposed) {
+        handle.status("disconnected")
+        return null
+      }
+      call = handle
       active = true
       before = new Set(thread.getState().messages.map((m) => m.id))
       // A call of its own: nothing an earlier call stopped or said carries over.
@@ -151,6 +168,7 @@ export function dictationCall({
       stopSpeaking()
       unshow()
       setRealtimeStatus("disconnected")
+      call = null
     },
     // One AI: the chat is the conversation, so nothing is relayed to a second one.
     sendTextMessage() {},
@@ -173,7 +191,7 @@ export function dictationCall({
       if (muted) stopSpeaking()
     },
   }
-  registerVoiceSession(session)
+  const unregister = registerVoiceSession(session, thread)
 
   // A turn's answer is every assistant message after the person's message: Open WebUI's call says one response
   // message, started once per prompt (Chat.svelte@main:5265, chat:start with the responseMessageId), its tool calls
@@ -232,6 +250,8 @@ export function dictationCall({
   })
 
   return () => {
+    disposed = true
+    unregister()
     offThread()
     clearInterval(working)
     if (active) void session.endSession()

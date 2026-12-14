@@ -2,7 +2,11 @@
 // module). The parts below it (assistant-ui's and shadcn's components) stay importable by path.
 export { AgentChat } from "./components/agent-chat"
 export { AgentProvider, type AgentProviderProps, useAgent } from "./components/agent-provider"
-export { AgentThread } from "./components/agent-thread"
+export { AgentThread, agentComponents } from "./components/agent-thread"
+// The agent's slash commands, AgentThread's ComposerTriggers: for a host composing that slot with its own triggers (@).
+export { AgentCommands } from "./components/agent-commands"
+// The thread's parts, for a host that lays a thread out itself (the orb): the slots, a message, the composer's actions.
+export { ComposerSend, ThreadComponentsProvider, ThreadLoadEarlier, ThreadMessage, type ThreadComponents, useThreadComponents } from "./components/assistant-ui/elements/thread.aui"
 // The composer's status (Thread's ComposerExtra slot) and the parts a host's own slot composes it from.
 export { AgentOptionsMenu, ComposerStatus, ComposerStatusCompact, ConfigOptionPicker, ConfigOptionSwitch, ContextDetails, ContextUsage } from "./components/agent-status"
 export type { OnOptionChange } from "./components/agent-status"
@@ -22,7 +26,7 @@ export {
   type ArtifactViewMode,
   ArtifactViewToggle,
 } from "./components/artifacts"
-export { McpAppPane, type McpAppsClient, McpAppView, type McpAppViewProps } from "./components/mcp-apps"
+export { McpAppPane, type McpAppsClient, McpAppView, type McpAppViewProps, useMcpAppPane } from "./components/mcp-apps"
 // Tabs for a side panel, holding what the host passes (its artifacts, its views); the host keeps which and in what order.
 export { type PanelTab, PanelTabs, type PanelTabsProps } from "./components/panel-tabs"
 // A host's own interrupt cards answer here, so all open interrupts go back in one resume, as AG-UI resumes a run.

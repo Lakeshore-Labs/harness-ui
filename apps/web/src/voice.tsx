@@ -37,10 +37,21 @@ const credentials = async () => {
 export default function Voice({ children }: { children?: ReactNode }) {
   return (
     <>
-      {agentVoice ? <ElevenLabsVoice /> : <DictationVoice dictation={dictation} speech={speech} maxSentences={3} />}
+      {!agentVoice && <DictationVoice dictation={dictation} speech={speech} maxSentences={3} />}
       <VoiceCall credentials={credentials}>{children}</VoiceCall>
     </>
   )
 }
 
 export { VoiceOrb }
+
+// The orb's call (?layout=orb): the same credentials, and the chat's own voice session drawn in the orb's chat
+// (DictationVoice, the chat's own AI); the hosted agent's is the page's (PageVoice).
+export const orbVoice = {
+  credentials,
+  session: agentVoice ? undefined : <DictationVoice dictation={dictation} speech={speech} maxSentences={3} />,
+}
+
+/** The hosted agent's session (?voice=agent), the page's one, for a call in any chat: drawn once, at the page's root,
+ * as Happy draws its RealtimeProvider. */
+export const PageVoice = () => (agentVoice ? <ElevenLabsVoice /> : null)

@@ -76,13 +76,15 @@ export function useSignIn() {
     } catch (e) {
       if (!c.signal.aborted) setFailure(e instanceof Error ? e.message : String(e))
     } finally {
-      if (controller.current !== c) return // another took its place
-      controller.current = undefined
-      setRunning(undefined)
-      setLink(undefined)
-      setForm(undefined)
-      setOutput("")
-      setTerminal(undefined)
+      // Unless another took its place (no return here: it would replace the try's own).
+      if (controller.current === c) {
+        controller.current = undefined
+        setRunning(undefined)
+        setLink(undefined)
+        setForm(undefined)
+        setOutput("")
+        setTerminal(undefined)
+      }
     }
   }
 

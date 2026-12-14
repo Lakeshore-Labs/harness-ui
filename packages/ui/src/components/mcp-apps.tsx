@@ -37,6 +37,7 @@ import { Maximize2Icon, PanelRightIcon } from "lucide-react"
 import { Artifact, ArtifactAction, ArtifactActions, ArtifactClose, ArtifactHeader, ArtifactTitle } from "@harness-ui/ui/components/artifact"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
+import { autoUpdate } from "@floating-ui/dom"
 import { useAppBridgeTools } from "@harness-ui/ui/components/app-bridge-tools"
 import { Button } from "@harness-ui/ui/components/button"
 import { cn } from "@harness-ui/ui/lib/utils"
@@ -46,8 +47,13 @@ type Open = { id: string; title: string; full: boolean } | null
 type Size = { width: number; height: number }
 type Report = { description: string; value: string }
 type Post = (method: string, params: unknown) => Promise<unknown> // to the thread's route
+// The kind of pane an expanded app is drawn in, as its host says (useMcpAppPane): a pane beside or over the thread is
+// "fullscreen", as claude.ai reports its own pane; a floating window over the page is MCP Apps' "pip".
+type PaneMode = "fullscreen" | "pip"
 type McpApps = {
   open: Open
+  paneMode?: PaneMode // none: no pane is drawn (a sidebar or a modal of the thread alone), so inline only
+  claimPane?: (mode: PaneMode) => () => void // a pane drawn, of its kind, until the returned function is called
   setOpen?: (open: Open | ((open: Open) => Open)) => void // none: no pane (a view outside a thread), inline only
   pane: HTMLElement | null
   setPane: (pane: HTMLElement | null) => void
@@ -67,6 +73,7 @@ const McpAppsContext = createContext<McpApps | null>(null)
 const INLINE_MAX_HEIGHT = 5000 // containerDimensions.maxHeight inline, as Claude sends it; the frame itself is capped at 75vh (fit)
 const NO_TOOLS: Record<string, Tool[]> = {}
 const NO_BRIDGES = { add: () => {}, remove: () => {} }
+// The thread's scroll area, the apps' layer's home; a host's own thread marks its scroll area so too (the orb's).
 const VIEWPORT = '[data-slot="aui_thread-viewport"]'
 const HOST_INFO = { name: "harnessui", version: "0" }
 // What the views may ask (MCP Apps hostCapabilities), as assistant-ui's bridge advertised them for
@@ -75,7 +82,8 @@ const CAPABILITIES = { openLinks: {}, serverTools: {}, serverResources: {}, upda
 
 // The apps' layer in a thread's scroll area, created once and kept as long as it is: just before
 // the composer's footer, so an app paints over the messages (which are positioned) and under the
-// sticky composer, by document order alone. Its containing block is the scroll area. It is not
+// sticky composer, by document order alone; in a scroll area with no footer (a host's own thread,
+// the orb's), after the messages, for the same reason. Its containing block is the scroll area. It is not
 // React's; the scroll area's children are, and React leaves a node it did not make.
 const layers = new WeakMap<HTMLElement, HTMLElement>()
 function layerOf(viewport: HTMLElement | null | undefined) {
@@ -86,7 +94,7 @@ function layerOf(viewport: HTMLElement | null | undefined) {
     layer.style.cssText = "position:absolute;top:0;left:0;width:0;height:0"
     const footer = viewport.querySelector(".aui-thread-viewport-footer")
     if (footer) footer.before(layer)
-    else viewport.prepend(layer)
+    else viewport.append(layer)
     layers.set(viewport, layer)
   }
   return layer
@@ -120,6 +128,14 @@ export function useMcpApps(
   }
   const [pane, setPane] = useState<HTMLElement | null>(null)
   const [paneSize, setPaneSize] = useState<Size>({ width: 0, height: 0 })
+  // The panes drawn (useMcpAppPane), latest last: the latest is the one an app expands into; with none, apps stay inline.
+  const [claims, setClaims] = useState<{ mode: PaneMode }[]>([])
+  const paneMode = claims.at(-1)?.mode
+  const claimPane = useCallback((mode: PaneMode) => {
+    const claim = { mode }
+    setClaims((all) => [...all, claim])
+    return () => setClaims((all) => all.filter((c) => c !== claim))
+  }, [])
   const [toolsOf, setServerTools] = useState<{ url?: string; all: Record<string, Tool[]> }>({ all: {} })
   const [widths, setWidths] = useState<Record<string, number>>({})
   useEffect(() => {
@@ -207,8 +223,8 @@ export function useMcpApps(
     [threadId, sandboxUrl]
   )
   const value = useMemo<McpApps>(
-    () => ({ open, setOpen, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
-    [open, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
+    () => ({ open, setOpen, paneMode, claimPane, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
+    [open, paneMode, claimPane, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
   )
   return { value, runContext }
 }
@@ -294,7 +310,7 @@ const GUARDED = new Set(["ui/message", "ui/open-link", "ui/request-display-mode"
 /** One part's view: its resource from the host's client or the route, then its AppBridge and
  *  frame together (goose's McpAppRenderer), in `box`, which outlives the view until teardown is
  *  answered. `onFail`: the resource or the frame failed, in words for the user. */
-function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part: ToolCallMessagePart; tool?: Tool; title: string; box: HTMLElement; onFail: (message: string) => void }) {
+function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpApps; part: ToolCallMessagePart; tool?: Tool; title: string; box: HTMLElement; onFail: (message: string) => void; onModes?: (modes: string[] | undefined) => void }) {
   const aui = useAui()
   const id = part.toolCallId
   const serverId = part.mcp?.app?.serverId
@@ -308,17 +324,17 @@ function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part
       styles: hostStyles(),
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      displayMode: expanded ? "fullscreen" : "inline",
-      availableDisplayModes: apps.setOpen ? ["inline", "fullscreen"] : ["inline"],
+      displayMode: expanded && apps.paneMode ? apps.paneMode : "inline",
+      availableDisplayModes: apps.setOpen && apps.paneMode ? ["inline", apps.paneMode] : ["inline"],
       containerDimensions: expanded ? apps.paneSize : { width: apps.widths[id] ?? 0, maxHeight: INLINE_MAX_HEIGHT },
       // MCP Apps: toolInfo.id is the tools/call request's JSON-RPC id, which the agent sent, not the page.
       ...(tool && { toolInfo: { tool: tool as never } }),
     }),
-    [dark, expanded, apps.paneSize, apps.widths, apps.setOpen, id, tool]
+    [dark, expanded, apps.paneMode, apps.paneSize, apps.widths, apps.setOpen, id, tool]
   )
   // What the handlers read when the view asks: this render's (goose's refs).
-  const now = useRef({ apps, expanded, title, app, hostContext, aui, onFail, height: undefined as number | undefined, border: false, settling: false })
-  useLayoutEffect(() => void Object.assign(now.current, { apps, expanded, title, app, hostContext, aui, onFail }))
+  const now = useRef({ apps, expanded, title, app, hostContext, aui, onFail, onModes, height: undefined as number | undefined, border: false, settling: false })
+  useLayoutEffect(() => void Object.assign(now.current, { apps, expanded, title, app, hostContext, aui, onFail, onModes }))
 
   // The resource, and the host's client it came through (null: the route's).
   const [resource, setResource] = useState<Resource & { client: Client | null }>()
@@ -410,10 +426,11 @@ function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part
     // only on a press handled within 250 ms (Claude's).
     b.onrequestdisplaymode = async ({ mode }, extra) => {
       const { expanded, title, apps } = now.current
-      const { setOpen } = apps
+      const { setOpen, paneMode } = apps
       const allowed = b.getAppCapabilities()?.availableDisplayModes
-      if (!setOpen || !pressed(extra, 250) || mode === "pip" || (allowed && !allowed.includes(mode))) return { mode: expanded ? "fullscreen" : "inline" }
-      if (mode === "fullscreen") setOpen({ id, title, full: false })
+      if (!setOpen || !paneMode || !pressed(extra, 250) || (mode !== "inline" && mode !== paneMode) || (allowed && !allowed.includes(mode)))
+        return { mode: expanded && paneMode ? paneMode : "inline" }
+      if (mode === paneMode) setOpen({ id, title, full: false })
       else setOpen((o) => (o?.id === id ? null : o))
       return { mode }
     }
@@ -449,6 +466,8 @@ function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part
       if (!live) return
       ready = true
       setInitialized(true)
+      // The modes the view declared (ui/initialize): Expand is offered only into one of them (MCP Apps, display modes).
+      now.current.onModes?.(b.getAppCapabilities()?.availableDisplayModes)
     })
 
     const iframe = document.createElement("iframe")
@@ -576,6 +595,8 @@ function placeBox(box: HTMLElement, layer: HTMLElement) {
     if (!box.childElementCount) box.remove()
   }
 }
+// Only when it changes: setting it fires the observer that pins again (MutationObserver on inert).
+const setInert = (el: HTMLElement, inert: boolean) => void (el.inert !== inert && (el.inert = inert))
 const setStyle = (box: HTMLElement, style: Partial<CSSStyleDeclaration>) => void Object.assign(box.style, style)
 
 function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMessagePart; children?: ReactNode }) {
@@ -592,6 +613,18 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
   // The view's failure, shown in the answer with a Retry that builds the view again (VS Code's
   // chatMcpAppSubPart.ts:298-323, its model's retry()): a new McpAppView, its resource and frame.
   const [failure, setFailure] = useState<string>()
+  // The view's modes once it has initialized (null before; undefined: it listed none, so any).
+  const [modes, setModes] = useState<string[] | undefined | null>(null)
+  // Only once the view has said its modes (ui/initialize), and only into one of them, when it lists them.
+  const canExpand = Boolean(apps.paneMode && modes !== null && (!modes || modes.includes(apps.paneMode)))
+  // Put back from its pane, the focus returns to the Expand that opened it (a dialog's), if the pane took it along.
+  const expand = useRef<HTMLButtonElement>(null)
+  const wasExpanded = useRef(expanded)
+  useEffect(() => {
+    const was = wasExpanded.current
+    wasExpanded.current = expanded
+    if (was && !expanded && (!document.activeElement || document.activeElement === document.body)) expand.current?.focus()
+  }, [expanded])
   const { pane, load, setWidth, report } = apps
   useEffect(() => load(serverId), [load, serverId])
   useEffect(() => () => report(id, undefined), [report, id])
@@ -624,10 +657,14 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
         if (probe) probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden"
         const o = probe?.getBoundingClientRect() ?? { left: 0, top: 0 }
         probe?.remove()
-        return void setStyle(box, { visibility: "visible", position: "fixed", zIndex: "20", left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+        // Over a pane, on the page's background, as the pane's own is: a host's pane may let the page show through.
+        setInert(box, false)
+        return void setStyle(box, { visibility: "visible", position: "fixed", zIndex: "20", background: "var(--background)", left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` })
       }
+      // Inline, the box stands for its placeholder in the answer, which may be inert (a collapsed conversation): so is it.
+      setInert(box, Boolean(place.current?.closest("[inert]")))
       const v = viewport.getBoundingClientRect()
-      setStyle(box, { visibility: "visible", position: "absolute", zIndex: "", left: `${r.left - v.left + viewport.scrollLeft}px`, top: `${r.top - v.top + viewport.scrollTop}px`, width: `${r.width}px`, height: "" })
+      setStyle(box, { visibility: "visible", position: "absolute", zIndex: "", background: "", left: `${r.left - v.left + viewport.scrollLeft}px`, top: `${r.top - v.top + viewport.scrollTop}px`, width: `${r.width}px`, height: "" })
     }
     pin()
     const sized = new ResizeObserver(() => {
@@ -636,9 +673,18 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
     })
     for (const el of [box, place.current, place.current?.closest(`${VIEWPORT} > *`), pane]) if (el) sized.observe(el)
     window.addEventListener("resize", pin)
+    // A conversation folded or unfolded (its inert) changes no size: pinned again then too, for the box's inert.
+    const folded = new MutationObserver(pin)
+    folded.observe(document.body, { subtree: true, attributeFilter: ["inert"] })
+    // Over a pane that moves (a host's window, dragged), pinned again as it moves: Floating UI's autoUpdate, which sees
+    // a move by its layout shift as well as a resize or a scroll.
+    // Not on a scroll: a pane doesn't move as a chat scrolls.
+    const follow = expanded && pane ? autoUpdate(pane, box, pin, { ancestorScroll: false }) : undefined
     return () => {
       sized.disconnect()
+      folded.disconnect()
       window.removeEventListener("resize", pin)
+      follow?.()
     }
   }, [ready, layer, box, expanded, pane, id, setWidth])
 
@@ -656,8 +702,8 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
               Show here
             </Button>
           </>
-        ) : failure ? null : (
-          <Button size="icon-xs" variant="ghost" aria-label="Expand view" onClick={() => apps.setOpen?.({ id, title, full: false })}>
+        ) : failure || !canExpand ? null : (
+          <Button ref={expand} size="icon-xs" variant="ghost" aria-label="Expand view" onClick={() => apps.setOpen?.({ id, title, full: false })}>
             <Maximize2Icon />
           </Button>
         )}
@@ -682,7 +728,7 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
       {!failure &&
         layer &&
         apps.tools[serverId] &&
-        createPortal(<AppView apps={apps} part={part} tool={tool} title={title} box={box} onFail={setFailure} />, box)}
+        createPortal(<AppView apps={apps} part={part} tool={tool} title={title} box={box} onFail={setFailure} onModes={setModes} />, box)}
     </div>
   )
 }
@@ -690,15 +736,15 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
 /** The open app beside the thread, or over the thread and its panels ("Open fullscreen"); inside
  *  a `relative` parent, which fullscreen fills. */
 export function McpAppPane() {
-  const apps = useContext(McpAppsContext)
+  const app = useMcpAppPane("fullscreen")
   // goose's: Esc leaves it, and its close button has the focus, so Esc reaches the page
   // (useDisplayMode.ts:191-199); goose's fullscreen is a modal overlay, this pane isn't, so only an
   // Esc within the pane (onKeyDown below), not one in the composer or a menu.
   const close = useRef<HTMLButtonElement>(null)
-  const shown = Boolean(apps?.open)
+  const shown = Boolean(app)
   useEffect(() => void (shown && close.current?.focus()), [shown])
-  if (!apps?.open || !apps.setOpen) return null
-  const { open, setOpen, setPane } = apps
+  if (!app) return null
+  const { open, setOpen, setPane } = app
   return (
     <aside
       className={cn(
@@ -726,6 +772,19 @@ export function McpAppPane() {
       </Artifact>
     </aside>
   )
+}
+
+/** The open app, for a host's own frame round it in place of McpAppPane (the orb's window): which it is, how to
+ *  change or close it, and where its view goes (setPane, the element the view is drawn over). Null while none is open
+ *  or outside a thread. mode, from the host that draws the pane, is its kind: "fullscreen" beside or over the thread (McpAppPane's),
+ *  "pip" a floating window over the page (MCP Apps' display modes). */
+export function useMcpAppPane(mode?: PaneMode) {
+  const apps = useContext(McpAppsContext)
+  // The pane's kind, said by the host that draws it: what an expanded app is told it is in and may ask for.
+  const claimPane = apps?.claimPane
+  useEffect(() => (mode && claimPane ? claimPane(mode) : undefined), [claimPane, mode])
+  if (!apps?.open || !apps.setOpen) return null
+  return { open: apps.open, setOpen: apps.setOpen, setPane: apps.setPane }
 }
 
 /** An MCP App's view (`McpAppView`) outside a message: what a host passes. */
