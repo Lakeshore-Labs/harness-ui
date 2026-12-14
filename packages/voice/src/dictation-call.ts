@@ -6,7 +6,7 @@ import { sendToThread } from "./client-tools"
 import { registerVoiceSession, voiceStore } from "./session"
 import { sounds, WORKING_EVERY_MS } from "./sounds"
 import { sentencesToSay } from "./spoken"
-import type { PausableDictation, VoiceSession } from "./types"
+import type { CallHandle, PausableDictation, VoiceSession } from "./types"
 
 // Registers the thread's VoiceSession, which VoiceCall and VoiceOrb drive for a call on that thread, and returns what
 // ends it.
@@ -28,7 +28,10 @@ export function dictationCall({
   maxSentences?: number
 }): () => void {
   const composer = thread.composer
-  const { setRealtimeStatus, setRealtimeMode } = voiceStore.getState()
+  // The call this session is in, which it reports to, while it is in one.
+  let call: CallHandle | null = null
+  const setRealtimeStatus = (status: "connecting" | "connected" | "disconnected") => call?.status(status)
+  const setRealtimeMode = (mode: "idle" | "agent-speaking" | "user-speaking") => call?.mode(mode)
   let active = false
   let audioMuted = false
   let before = new Set<string>() // messages there when the call started, never said
@@ -131,7 +134,8 @@ export function dictationCall({
   }
 
   const session: VoiceSession = {
-    async startSession() {
+    async startSession(_config, handle) {
+      call = handle
       active = true
       before = new Set(thread.getState().messages.map((m) => m.id))
       // A call of its own: nothing an earlier call stopped or said carries over.
@@ -152,6 +156,7 @@ export function dictationCall({
       stopSpeaking()
       unshow()
       setRealtimeStatus("disconnected")
+      call = null
     },
     // One AI: the chat is the conversation, so nothing is relayed to a second one.
     sendTextMessage() {},

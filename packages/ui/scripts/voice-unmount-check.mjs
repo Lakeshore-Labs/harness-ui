@@ -1,6 +1,6 @@
 // A voice call ends when VoiceCall unmounts mid-call, in a real browser: Vite (from apps/web) serves the modules, and a
 // blank page mounts VoiceCall inside AgentProvider with a stand-in voice session (registerVoiceSession) that counts
-// endSession, marks the call connected, then unmounts VoiceCall. No keys, no audio.
+// endSession and connects at once, starts a call from VoiceCall's button, then unmounts VoiceCall. No keys, no audio.
 // Usage: node packages/ui/scripts/voice-unmount-check.mjs [path to playwright-core]
 import { spawn } from "node:child_process"
 import { dirname, resolve } from "node:path"
@@ -42,9 +42,9 @@ try {
     const { createRoot } = cjs(await import("/@id/react-dom/client"))
     const { flushSync } = cjs(await import("/@id/react-dom"))
     const { AgentProvider } = await import(`/@fs${ui}/index.ts`)
-    const { VoiceCall, registerVoiceSession, voiceStore } = await import(`/@fs${voice}/index.ts`)
+    const { VoiceCall, registerVoiceSession } = await import(`/@fs${voice}/index.ts`)
     let ends = 0
-    registerVoiceSession({ startSession: async () => "c", endSession: async () => void ends++, sendTextMessage() {}, sendContextualUpdate() {}, setMicMuted() {}, setAudioMuted() {} })
+    registerVoiceSession({ startSession: async (_config, call) => (call.status("connected"), "c"), endSession: async () => void ends++, sendTextMessage() {}, sendContextualUpdate() {}, setMicMuted() {}, setAudioMuted() {} })
     const h = React.createElement
     const root = createRoot(document.getElementById("root"))
     const tree = (on) => h(AgentProvider, { url: "/agent" }, on ? h(VoiceCall, { credentials: async () => ({}) }) : null)
@@ -56,7 +56,6 @@ try {
     // A call started as a person starts one, so it is this thread's: its start button.
     document.querySelector("#root button").click()
     await new Promise((r) => setTimeout(r, 50))
-    voiceStore.getState().setRealtimeStatus("connected")
     await new Promise((r) => setTimeout(r, 200))
     flushSync(() => root.render(tree(false)))
     await new Promise((r) => setTimeout(r, 200))

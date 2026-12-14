@@ -3,9 +3,9 @@
 // (dist/conversation/useConversation.js@1.23.1:20) and whose startSession returns nothing. Without Happy's
 // language preference. The call runs on the agent the host's token names, with that agent's own prompt; a config's
 // systemPrompt replaces it for the call (the agent must allow the prompt override).
-import { useLayoutEffect, useRef } from "react"
+import { useLayoutEffect } from "react"
 import { ConversationProvider, useConversation } from "@elevenlabs/react"
-import { clientTools, registerVoiceSession, voiceStore, type VoiceSession, type VoiceSessionConfig } from "@harness-ui/voice"
+import { type CallHandle, registerVoiceSession, type VoiceSession, type VoiceSessionConfig } from "@harness-ui/voice"
 
 // Static reference to the conversation hook instance
 let conversationInstance: ReturnType<typeof useConversation> | null = null
@@ -13,61 +13,81 @@ let conversationInstance: ReturnType<typeof useConversation> | null = null
 // VAD state for user speech detection
 const VAD_THRESHOLD = 0.5
 const VAD_SILENCE_MS = 300
-let vadSilenceTimer: ReturnType<typeof setTimeout> | null = null
-let agentIsSpeaking = false
 
-// Global voice session implementation (:18-110)
+// The page's voice session (:18-110), which takes a call for any thread. Each call's callbacks are given with its
+// start, not to the hook (Happy's): @elevenlabs/react drops a start's callbacks once a newer start begins
+// (dist/conversation/ConversationProvider.js@1.23.1:61-75), so a call ended late never reports into the next.
 class RealtimeVoiceSessionImpl implements VoiceSession {
-  async startSession(config: VoiceSessionConfig): Promise<string | null> {
+  async startSession(config: VoiceSessionConfig, call: CallHandle): Promise<string | null> {
     if (!conversationInstance) {
       console.warn("Realtime voice session not initialized - conversationInstance is null")
       throw new Error("Realtime voice session not initialized")
     }
 
+    call.status("connecting")
+
+    // Request microphone permission first
     try {
-      voiceStore.getState().setRealtimeStatus("connecting")
-
-      // Request microphone permission first
-      try {
-        await navigator.mediaDevices.getUserMedia({ audio: true })
-      } catch (error) {
-        console.error("Failed to get microphone permission:", error)
-        voiceStore.getState().setRealtimeStatus("error")
-        throw error
-      }
-
-      if (!config.conversationToken && !config.agentId) {
-        throw new Error("No conversationToken or agentId provided")
-      }
-
-      const overrides = config.systemPrompt ? { agent: { prompt: { prompt: config.systemPrompt } } } : undefined
-      // conversationToken (WebRTC JWT from server) or agentId (bypass mode); WebRTC as the token selects it in
-      // @elevenlabs/client 1.37.1 (dist/utils/ConnectionFactory.js:26-28), said outright.
-      conversationInstance.startSession(
-        config.conversationToken
-          ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides }
-          : { agentId: config.agentId!, connectionType: "webrtc", overrides },
-      )
-      return null
+      await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch (error) {
-      console.error("Failed to start realtime session:", error)
-      voiceStore.getState().setRealtimeStatus("error")
+      console.error("Failed to get microphone permission:", error)
+      call.status("error")
       throw error
     }
+
+    if (!config.conversationToken && !config.agentId) {
+      call.status("error")
+      throw new Error("No conversationToken or agentId provided")
+    }
+
+    // The mode: the agent speaking, as the SDK says, else the person, by the VAD score (:156-176).
+    let agentIsSpeaking = false
+    let vadSilenceTimer: ReturnType<typeof setTimeout> | null = null
+    const callbacks = {
+      clientTools: call.tools,
+      // The SDK's own status: "disconnecting" is still the call. An error it reports with the connection still open
+      // (BaseConversation.js@1.37.1:430) is logged; the call ends when the SDK says it disconnected.
+      onStatusChange: ({ status }: { status: string }) => {
+        if (status === "connecting" || status === "connected" || status === "disconnected") call.status(status)
+        if (status === "disconnected" && vadSilenceTimer) clearTimeout(vadSilenceTimer)
+      },
+      onError: (message: string) => console.warn("Realtime voice:", message),
+      onModeChange: ({ mode }: { mode: string }) => {
+        agentIsSpeaking = mode === "speaking"
+        call.mode(agentIsSpeaking ? "agent-speaking" : "idle")
+      },
+      onVadScore: ({ vadScore }: { vadScore: number }) => {
+        if (agentIsSpeaking) return
+        if (vadScore > VAD_THRESHOLD) {
+          if (vadSilenceTimer) {
+            clearTimeout(vadSilenceTimer)
+            vadSilenceTimer = null
+          }
+          call.mode("user-speaking")
+        } else if (!vadSilenceTimer) {
+          vadSilenceTimer = setTimeout(() => {
+            vadSilenceTimer = null
+            if (!agentIsSpeaking) call.mode("idle")
+          }, VAD_SILENCE_MS)
+        }
+      },
+    }
+    const overrides = config.systemPrompt ? { agent: { prompt: { prompt: config.systemPrompt } } } : undefined
+    // conversationToken (WebRTC JWT from server) or agentId (bypass mode); WebRTC as the token selects it in
+    // @elevenlabs/client 1.37.1 (dist/utils/ConnectionFactory.js:26-28), said outright.
+    conversationInstance.startSession(
+      config.conversationToken
+        ? { conversationToken: config.conversationToken, connectionType: "webrtc", overrides, ...callbacks }
+        : { agentId: config.agentId!, connectionType: "webrtc", overrides, ...callbacks },
+    )
+    return null
   }
 
   async endSession(): Promise<void> {
-    if (!conversationInstance) {
-      voiceStore.getState().setRealtimeStatus("disconnected")
-      return
-    }
-
     try {
-      conversationInstance.endSession()
+      conversationInstance?.endSession()
     } catch (error) {
       console.error("Failed to end realtime session:", error)
-    } finally {
-      voiceStore.getState().setRealtimeStatus("disconnected")
     }
   }
 
@@ -106,71 +126,16 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
 // :112-209
 function RealtimeVoiceSession() {
-  const conversation = useConversation({
-    clientTools,
-    onConnect: () => {
-      console.log("Realtime session connected")
-      voiceStore.getState().setRealtimeStatus("connected")
-      voiceStore.getState().setRealtimeMode("idle")
-    },
-    onDisconnect: () => {
-      console.log("Realtime session disconnected")
-      voiceStore.getState().setRealtimeStatus("disconnected")
-      voiceStore.getState().setRealtimeMode("idle")
-    },
-    onMessage: (data) => {
-      console.log("Realtime message:", data)
-    },
-    onError: (error) => {
-      // Log but don't block app - voice features will be unavailable
-      console.warn("Realtime voice not available:", error)
-      voiceStore.getState().setRealtimeStatus("disconnected")
-      voiceStore.getState().setRealtimeMode("idle")
-    },
-    onModeChange: (data) => {
-      agentIsSpeaking = data.mode === "speaking"
-      voiceStore.getState().setRealtimeMode(agentIsSpeaking ? "agent-speaking" : "idle")
-    },
-    onVadScore: (data) => {
-      const { vadScore } = data
-      if (agentIsSpeaking) return
-
-      if (vadScore > VAD_THRESHOLD) {
-        if (vadSilenceTimer) {
-          clearTimeout(vadSilenceTimer)
-          vadSilenceTimer = null
-        }
-        voiceStore.getState().setRealtimeMode("user-speaking")
-      } else {
-        if (!vadSilenceTimer) {
-          vadSilenceTimer = setTimeout(() => {
-            vadSilenceTimer = null
-            if (!agentIsSpeaking) {
-              voiceStore.getState().setRealtimeMode("idle")
-            }
-          }, VAD_SILENCE_MS)
-        }
-      }
-    },
-  })
-
-  const hasRegistered = useRef(false)
+  const conversation = useConversation()
 
   // A layout effect, not Happy's passive one: it runs in the commit that renders a VoiceCall beside it, so a
   // click can't come first and find no session ("No voice session registered"), as agent-react registers its
-  // runtime (packages/agent-react/src/index.ts:314).
+  // runtime (packages/agent-react/src/index.ts:314). Unregistered when it goes.
   useLayoutEffect(() => {
-    // Store the conversation instance globally
     conversationInstance = conversation
-
-    // Register the voice session once
-    if (!hasRegistered.current) {
-      registerVoiceSession(new RealtimeVoiceSessionImpl())
-      hasRegistered.current = true
-    }
-
+    const unregister = registerVoiceSession(new RealtimeVoiceSessionImpl())
     return () => {
-      // Clean up on unmount
+      unregister()
       conversationInstance = null
     }
   }, [conversation])
@@ -179,7 +144,7 @@ function RealtimeVoiceSession() {
   return null
 }
 
-/** Mount once on the page: registers the ElevenLabs voice session that VoiceCall starts. */
+/** Mount once on the page: registers the ElevenLabs voice session that VoiceCall starts, for a call on any thread. */
 export function ElevenLabsVoice() {
   return (
     <ConversationProvider>

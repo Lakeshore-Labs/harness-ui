@@ -27,7 +27,7 @@ const ink = "[--persona-ink:var(--color-indigo-500)] dark:[--persona-ink:var(--c
  *  as this thread sees it. A page has one call; started here while another thread has it, that call ends first. Draw
  *  it once per thread: it also tells the call of this thread's runs, and ends the call when it goes. */
 export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
-  const { runtime, steer } = useAgent()
+  const { runtime, steer, threadId } = useAgent()
   // Read when the words are sent, so a new steer doesn't make a new thread for the call.
   const steerRef = useRef(steer)
   useLayoutEffect(() => {
@@ -62,20 +62,22 @@ export function useVoiceCall(credentials: () => Promise<VoiceSessionConfig>) {
     })
   }, [runtime])
 
+  // The call is the thread's it was started on: another thread opened in this chat ends it, as leaving a room ends a
+  // call in it. A new thread taking its id at its first message is the same thread.
+  const opened = useRef(threadId)
+  useEffect(() => {
+    const was = opened.current
+    opened.current = threadId
+    if (was && was !== threadId && ours(runtime.thread)) void stopRealtimeSession() // a new thread's id is "" until its first message
+  }, [threadId, runtime])
+
   // A call outlives nothing that shows it: unmounted mid-call (the thread or page goes), its call ends, as the End
   // button ends it. Another thread's call, or none, is left alone.
-  useEffect(
-    () => () => {
-      const { realtimeStatus } = voiceStore.getState()
-      if (ours(runtime.thread) && (realtimeStatus === "connecting" || realtimeStatus === "connected")) end()
-    },
-    [runtime],
-  )
+  useEffect(() => () => void (ours(runtime.thread) && stopRealtimeSession()), [runtime])
 
-  const start = () => {
-    voiceHooks.onVoiceStarted()
-    void startRealtimeSession(credentials, thread)
-  }
+  const start = () => void startRealtimeSession(credentials, thread)
+  // Ends this thread's call; another thread's is left alone.
+  const end = () => void (ours(runtime.thread) && stopRealtimeSession())
   return { start, end, ...useCallState() }
 }
 
@@ -207,11 +209,6 @@ export function useCallState() {
   return { status, state, waiting, elsewhere }
 }
 
-function end() {
-  void stopRealtimeSession()
-  voiceHooks.onVoiceStopped()
-}
-
 // The call's orb and its state word, beside the chat box (the thread's ComposerAside), together as tall as the box
 // on one line (a fixed size, so the box keeps its own height; the box's row stays as it is without a call), in the
 // call's state, that ends the call when pressed (its ✕ shows on hover, always on touch), or stops the speech while it speaks. Nothing outside a call.
@@ -235,7 +232,7 @@ export function VoiceOrb({ variant = "glint", className }: { variant?: PersonaVa
       <button
         aria-label={label}
         className="group relative size-18 rounded-full focus-visible:outline-2 focus-visible:outline-ring"
-        onClick={interrupt ? () => interrupt() : end}
+        onClick={interrupt ? () => interrupt() : () => void stopRealtimeSession()}
         title={label}
         type="button"
       >

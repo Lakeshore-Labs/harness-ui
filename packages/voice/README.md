@@ -58,12 +58,17 @@ Pass them via `components` to `AgentChat`, `AssistantModal`, or `AssistantSideba
 
 ### More than one chat on a page
 
-A page has one call, as it has one microphone, and the call belongs to the thread it was started for, as Happy's
+A page has one call, as it has one microphone, and the call belongs to the thread it was started on, as Happy's
 belongs to a session. Each chat (each `AgentProvider`) draws its own `VoiceCall`. A call started in one shows only
 there, the voice agent's `message` and `stop` reach only that thread, and only its runs are told to the call. Starting
-a call in another chat ends the first. `DictationVoice` is drawn in each chat, since its session is that chat's thread's
+a call in another chat ends the first, and so does opening another thread in the call's chat: the call was that
+thread's.
+
+A call's session reports on it through the `CallHandle` its `startSession` is given (status, mode, and the voice
+agent's tools for the call's thread). What a session says of a call that has ended or been replaced is dropped, so a
+session's late teardown never reaches the call after it. `DictationVoice` is drawn in each chat, since its session is that chat's thread's
 own. `ElevenLabsVoice` is drawn once on the page, since its session takes a call for any thread.
 
 A host with its own controls (the orb) uses `useVoiceCall(credentials)` in the chat: `start`, `end`, and the call as
 that thread sees it (`status`, `state`, `waiting`, and `elsewhere` while another thread has the call).
-`startRealtimeSession(credentials, thread)` takes the thread the call is for.
+`startRealtimeSession(credentials, thread)` takes the thread the call is for, and ends the call on first.

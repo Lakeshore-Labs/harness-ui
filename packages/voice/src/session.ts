@@ -1,99 +1,108 @@
-// The voice session, held in a module outside the UI and the chat runtime. Port of Happy's
+// The voice call, held in a module outside the UI and the chat runtime. Port of Happy's
 // packages/happy-app/sources/realtime/RealtimeSession.ts@b5acacf (MIT, see NOTICE), minus its paywall, RevenueCat,
-// onboarding counters, Modal, TokenStorage and React Native microphone permission (:37-47, :66-130).
+// onboarding counters, Modal, TokenStorage and React Native microphone permission (:37-47, :66-130). The page has one
+// call, as it has one microphone, and the call is a thread's, as Happy's is a session's (:28, its sessionId).
 import { toast } from "sonner"
 import { create } from "zustand"
-import type { CallThread, ConversationMode, ConversationStatus, VoiceSession, VoiceSessionConfig } from "./types"
+import { toolsFor } from "./client-tools"
+import type { CallHandle, CallThread, ConversationMode, ConversationStatus, VoiceSession, VoiceSessionConfig } from "./types"
 
 // The call's status and mode, as Happy's store holds them (sync/storage.ts@b5acacf:308-309, :340-341, :530-531,
-// :1206-1225), without the mode's debounce. The provider sets them; the UI and the news queue read them.
+// :1206-1225), without the mode's debounce, and the thread it is for. The call's session reports them (CallHandle);
+// the UI reads them.
 export const voiceStore = create<{
   realtimeStatus: ConversationStatus | "error"
   realtimeMode: ConversationMode
-  setRealtimeStatus: (status: ConversationStatus | "error") => void
-  setRealtimeMode: (mode: ConversationMode) => void
+  // The thread the call is for, while one is on.
+  thread: CallThread | null
   // The person's microphone muted in the call (not Happy's: ChatGPT's in-call mute); a new call starts unmuted.
   micMuted: boolean
   setMicMuted: (muted: boolean) => void
   // The microphone the call listens on (a deviceId from shadcn.io's Mic Selector); undefined, the browser's default.
   micDeviceId: string | undefined
   setMicDeviceId: (deviceId: string | undefined) => void
-  // The thread the call belongs to, as Happy's call belongs to a session (RealtimeSession.ts@b5acacf:28, its
-  // sessionId): set when it starts, gone when it ends. The page has one microphone, so one call.
-  thread: CallThread | null
 }>((set) => ({
   realtimeStatus: "disconnected",
   realtimeMode: "idle",
   thread: null,
-  setRealtimeStatus: (status) =>
-    set(
-      status === "connecting"
-        ? { realtimeStatus: status, micMuted: false }
-        : status === "connected"
-          ? { realtimeStatus: status }
-          : { realtimeStatus: status, thread: null },
-    ),
-  setRealtimeMode: (mode) => set({ realtimeMode: mode }),
   micDeviceId: undefined,
   setMicDeviceId: (deviceId) => set({ micDeviceId: deviceId }),
   micMuted: false,
   setMicMuted: (muted) => {
-    getVoiceSession()?.setMicMuted(muted)
+    call?.session.setMicMuted(muted)
     set({ micMuted: muted })
   },
 }))
 
-// The page's session, which takes a call for any thread (a provider's hosted agent, which relays to whichever thread
-// the call is for), and the sessions of one thread each (DictationVoice's, the thread's own AI).
+// The page's session, which takes a call for any thread (a provider's hosted agent, which relays to the call's
+// thread), and the sessions of one thread each (DictationVoice's, the thread's own AI).
 let pageSession: VoiceSession | null = null
 const threadSessions = new Map<object, VoiceSession>()
-let callSession: VoiceSession | null = null // the call's, while one is on
-let voiceSessionStarted = false
-
 const sessionFor = (thread: CallThread) => threadSessions.get(thread.id) ?? pageSession
 
-// RealtimeSession.ts:28-157, a call for a thread (Happy's for a session, :28); the credentials are the host's (Happy's
-// fetchVoiceCredentials, :73). A call on for another thread is ended first: one microphone, one call.
+// The call: its thread, its session, and the prompts waiting for a pause (Happy's pendingPrompts, voiceHooks.ts:12,
+// a call's own here, so none outlives it).
+type Call = { thread: CallThread; session: VoiceSession; prompts: string[] }
+let call: Call | null = null
+
+const ended = { realtimeStatus: "disconnected", realtimeMode: "idle", thread: null } as const
+
+function handle(c: Call): CallHandle {
+  return {
+    status(status) {
+      if (call !== c) return
+      if (status === "disconnected" || status === "error") {
+        call = null
+        voiceStore.setState({ ...ended, realtimeStatus: status })
+      } else voiceStore.setState(status === "connecting" ? { realtimeStatus: status, micMuted: false } : { realtimeStatus: status })
+    },
+    mode(mode) {
+      if (call !== c) return
+      voiceStore.setState({ realtimeMode: mode })
+      if (mode === "idle") flush(c)
+    },
+    tools: toolsFor(c.thread, () => call === c),
+  }
+}
+
+// RealtimeSession.ts:28-157, a call for a thread; the credentials are the host's (Happy's fetchVoiceCredentials, :73).
+// The call on, any thread's, ends first: one microphone, one call. A call ended or replaced while it starts goes no
+// further.
 export async function startRealtimeSession(credentials: () => Promise<VoiceSessionConfig>, thread: CallThread): Promise<string | null> {
-  const voiceSession = sessionFor(thread)
-  if (!voiceSession) {
+  const session = sessionFor(thread)
+  if (!session) {
     console.warn("No voice session registered")
     return null
   }
-  const current = voiceStore.getState()
-  if (current.thread && current.thread.id !== thread.id && current.realtimeStatus !== "disconnected") await stopRealtimeSession()
-
-  callSession = voiceSession
+  await stopRealtimeSession()
+  const c: Call = { thread, session, prompts: [] }
+  call = c
   // Show connecting state immediately so the user sees feedback
-  voiceStore.getState().setRealtimeStatus("connecting")
-  voiceStore.setState({ thread })
-
+  voiceStore.setState({ realtimeStatus: "connecting", realtimeMode: "idle", thread, micMuted: false })
   try {
-    const conversationId = await voiceSession.startSession(await credentials())
-    voiceSessionStarted = true
-    return conversationId
+    const config = await credentials()
+    if (call !== c) return null
+    return await session.startSession(config, handle(c))
   } catch (error) {
+    if (call !== c) return null
     console.error("Failed to start realtime session:", error)
     toast.error("Voice chat couldn't start", { description: error instanceof Error ? error.message : String(error) })
-    voiceStore.getState().setRealtimeStatus("disconnected")
-    voiceSessionStarted = false
+    call = null
+    voiceStore.setState(ended)
     return null
   }
 }
 
-// RealtimeSession.ts:159-174
+// RealtimeSession.ts:159-174: ends the call on, whichever thread's. What its session says after is dropped.
 export async function stopRealtimeSession() {
-  const voiceSession = callSession
-  if (!voiceSession) {
-    return
-  }
-
+  const c = call
+  if (!c) return
+  call = null
+  voiceStore.setState(ended)
   try {
-    await voiceSession.endSession()
+    await c.session.endSession()
   } catch (error) {
     console.error("Failed to stop realtime session:", error)
-  } finally {
-    voiceSessionStarted = false
   }
 }
 
@@ -110,12 +119,29 @@ export function registerVoiceSession(session: VoiceSession, threadId?: object) {
   return () => void (pageSession === session && (pageSession = null))
 }
 
-export function isVoiceSessionStarted(): boolean {
-  return voiceSessionStarted
-}
-
 /** The call's session while one is on; else the session a call for the thread would take, or with no thread the page's. */
 export function getVoiceSession(thread?: CallThread): VoiceSession | null {
-  if (callSession && voiceStore.getState().thread) return callSession
+  if (call) return call.session
   return thread ? sessionFor(thread) : pageSession
+}
+
+// What the call hears of its thread, by Happy's two channels (voiceHooks.ts@b5acacf:15-98): context, always at once;
+// a prompt, which triggers an answer, held while anyone speaks and sent at the next pause. Only to a connected call.
+const connected = (c: Call | null): c is Call => c !== null && voiceStore.getState().realtimeStatus === "connected"
+
+export function sendContext(update: string) {
+  if (connected(call)) call.session.sendContextualUpdate(update)
+}
+
+export function sendPrompt(update: string) {
+  if (!connected(call)) return
+  if (voiceStore.getState().realtimeMode === "idle") call.session.sendTextMessage(update)
+  else call.prompts.push(update)
+}
+
+function flush(c: Call) {
+  if (!c.prompts.length || !connected(c)) return
+  const batched = c.prompts.join("\n\n")
+  c.prompts = []
+  c.session.sendTextMessage(batched)
 }

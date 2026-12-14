@@ -7,8 +7,17 @@ export interface VoiceSessionConfig {
   agentId?: string
 }
 
+// One call, as its session reports on it (not Happy's: Happy's session wrote its store, and had one call). What a
+// replaced call's session says is dropped, so a session's late teardown never reaches the call after it.
+export interface CallHandle {
+  status(status: ConversationStatus | "error"): void
+  mode(mode: ConversationMode): void
+  // The voice agent's tools, for the call's thread (a provider's hosted agent calls them).
+  tools: { message(parameters: unknown): Promise<string>; stop(): Promise<string> }
+}
+
 export interface VoiceSession {
-  startSession(config: VoiceSessionConfig): Promise<string | null>
+  startSession(config: VoiceSessionConfig, call: CallHandle): Promise<string | null>
   endSession(): Promise<void>
   sendTextMessage(message: string): void
   sendContextualUpdate(update: string): void
