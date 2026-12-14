@@ -234,7 +234,7 @@ try {
   check("then its tools are gone from the agent's toolkit", afterOver.length > 0 && afterOver.every((b) => appTools(b).length === 0), afterOver.map((b) => appTools(b).map((t) => t.name)))
   // Refused, by this host ("is no longer available") or, since the tool is gone from the toolkit, by assistant-ui's
   // runtime ("is disabled"); either way an error, and the view runs nothing.
-  check("and a call still on its way errors", Boolean(stale?.error) && /make_move/.test(stale.content ?? "") && (gone || calls === (await frame.evaluate(() => window.calls.length))), stale)
+  check("and a call still on its way errors", Boolean(stale?.error) && /"?(app_)?make_move"? is (no longer available|disabled)/.test(stale.content ?? "") && (gone || calls === (await frame.evaluate(() => window.calls.length))), stale)
 } finally {
   await browser.close()
   vite.kill()

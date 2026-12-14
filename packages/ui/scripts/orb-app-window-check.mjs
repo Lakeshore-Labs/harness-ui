@@ -159,6 +159,16 @@ try {
   await page.waitForTimeout(800)
   const tiny = await rect(page.locator(".orb-window"))
   check("on a screen narrower than its least size it opens within it", tiny.x >= 0 && tiny.x + tiny.w <= 320, tiny)
+  // Opened on a large screen, then the screen made phone-small: it is placed afresh, within it.
+  await page.locator(".orb-window-back").click()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.waitForTimeout(500)
+  await talk.getByRole("button", { name: "Expand view" }).click()
+  await page.waitForTimeout(800)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.waitForTimeout(500)
+  const stranded = await rect(page.locator(".orb-window"))
+  check("a large screen made phone-small, the open window is placed within it", stranded.x >= 0 && stranded.x + stranded.w <= 320 && stranded.w > 200, stranded)
 } finally {
   await browser.close()
   vite.kill()

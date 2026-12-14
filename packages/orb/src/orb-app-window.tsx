@@ -4,7 +4,7 @@
 // another pane, with "Show here". The window's one control puts it back in the answer, as Escape does; it is moved by
 // its title bar (motion's drag, inside the page) and sized from its corner.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
-import { motion, useDragControls } from "motion/react"
+import { motion, useDragControls, useMotionValue } from "motion/react"
 import { Minimize2 } from "lucide-react"
 import { useMcpAppPane } from "@harness-ui/ui"
 import { Shield } from "./orb-shield"
@@ -39,16 +39,29 @@ function Window({ app }: { app: NonNullable<ReturnType<typeof useMcpAppPane>> })
   const drag = useDragControls()
   const room = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLButtonElement>(null)
-  const [place] = useState(first)
+  const [place, setPlace] = useState(first)
+  const x = useMotionValue(0) // where it was dragged to, from its place
+  const y = useMotionValue(0)
   const [size, setSize] = useState(() => ({ width: place.width, height: place.height }))
   const [moving, setMoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   // The screen made smaller, the window is made to fit it again.
   useEffect(() => {
-    const refit = () => setSize((s) => fit(s.width, s.height, box.current))
+    const refit = () => {
+      const r = box.current?.getBoundingClientRect()
+      // Left where the screen no longer has room for it (a large screen made small), it opens there afresh.
+      if (r && (r.left + Math.min(MIN.width, innerWidth - 16) > innerWidth || r.top + Math.min(MIN.height, innerHeight - 16) > innerHeight)) {
+        const again = first()
+        x.set(0)
+        y.set(0)
+        setPlace(again)
+        return setSize({ width: again.width, height: again.height })
+      }
+      setSize((s) => fit(s.width, s.height, box.current))
+    }
     addEventListener("resize", refit)
     return () => removeEventListener("resize", refit)
-  }, [])
+  }, [x, y])
   // Opened, its button has the focus, so Escape reaches it (McpAppPane's, after goose's useDisplayMode.ts:191-199); put
   // back, the focus goes back where it was, if that is still there (else the answer's Expand takes it, mcp-apps.tsx).
   useEffect(() => {
@@ -89,7 +102,7 @@ function Window({ app }: { app: NonNullable<ReturnType<typeof useMcpAppPane>> })
         role="dialog"
         aria-label={open.title}
         className="orb-window"
-        style={{ ...size, left: place.left, top: place.top }}
+        style={{ ...size, left: place.left, top: place.top, x, y }}
         drag
         dragControls={drag}
         dragListener={false}

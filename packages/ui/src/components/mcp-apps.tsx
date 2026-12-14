@@ -595,7 +595,8 @@ function placeBox(box: HTMLElement, layer: HTMLElement) {
     if (!box.childElementCount) box.remove()
   }
 }
-const setInert = (el: HTMLElement, inert: boolean) => void (el.inert = inert)
+// Only when it changes: setting it fires the observer that pins again (MutationObserver on inert).
+const setInert = (el: HTMLElement, inert: boolean) => void (el.inert !== inert && (el.inert = inert))
 const setStyle = (box: HTMLElement, style: Partial<CSSStyleDeclaration>) => void Object.assign(box.style, style)
 
 function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMessagePart; children?: ReactNode }) {
@@ -612,8 +613,10 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
   // The view's failure, shown in the answer with a Retry that builds the view again (VS Code's
   // chatMcpAppSubPart.ts:298-323, its model's retry()): a new McpAppView, its resource and frame.
   const [failure, setFailure] = useState<string>()
-  const [modes, setModes] = useState<string[]>() // the view's own, once it has said them
-  const canExpand = Boolean(apps.paneMode && (!modes || modes.includes(apps.paneMode)))
+  // The view's modes once it has initialized (null before; undefined: it listed none, so any).
+  const [modes, setModes] = useState<string[] | undefined | null>(null)
+  // Only once the view has said its modes (ui/initialize), and only into one of them, when it lists them.
+  const canExpand = Boolean(apps.paneMode && modes !== null && (!modes || modes.includes(apps.paneMode)))
   // Put back from its pane, the focus returns to the Expand that opened it (a dialog's), if the pane took it along.
   const expand = useRef<HTMLButtonElement>(null)
   const wasExpanded = useRef(expanded)
@@ -670,12 +673,16 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
     })
     for (const el of [box, place.current, place.current?.closest(`${VIEWPORT} > *`), pane]) if (el) sized.observe(el)
     window.addEventListener("resize", pin)
+    // A conversation folded or unfolded (its inert) changes no size: pinned again then too, for the box's inert.
+    const folded = new MutationObserver(pin)
+    folded.observe(document.body, { subtree: true, attributeFilter: ["inert"] })
     // Over a pane that moves (a host's window, dragged), pinned again as it moves: Floating UI's autoUpdate, which sees
     // a move by its layout shift as well as a resize or a scroll.
     // Not on a scroll: a pane doesn't move as a chat scrolls.
     const follow = expanded && pane ? autoUpdate(pane, box, pin, { ancestorScroll: false }) : undefined
     return () => {
       sized.disconnect()
+      folded.disconnect()
       window.removeEventListener("resize", pin)
       follow?.()
     }

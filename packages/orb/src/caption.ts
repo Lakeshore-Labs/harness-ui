@@ -8,6 +8,7 @@ type Message = {
   status?: { type: string }
   content: readonly { type: string; text?: string; mcp?: { app?: { resourceUri?: string } } }[]
 }
+const hasApp = (m: Message) => m.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://"))
 const textOf = (m: Message) =>
   m.content
     .flatMap((p) => (p.type === "text" && p.text ? [p.text] : []))
@@ -21,9 +22,9 @@ const textOf = (m: Message) =>
 export function captionOf(messages: readonly Message[]) {
   const m = messages.at(-1)
   if (m?.role !== "assistant" || m.status?.type !== "complete") return ""
-  const shown = messages.findLastIndex((x, i) => i < messages.length - 1 && x.role === "assistant" && textOf(x))
-  const app = messages.slice(shown + 1).some((x) => x.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://")))
-  return app ? "" : textOf(m)
+  // An answer shown is one with text and no app: text beside an app's call is the turn's commentary, not its end.
+  const shown = messages.findLastIndex((x, i) => i < messages.length - 1 && x.role === "assistant" && textOf(x) && !hasApp(x))
+  return messages.slice(shown + 1).some(hasApp) ? "" : textOf(m)
 }
 
 // An answer this long or shorter is a caption; a longer one opens the conversation.
@@ -33,7 +34,13 @@ const SHORT = 240
 // (remark with GFM, markdown-text.tsx) reads as one paragraph of text alone.
 const plain = (text: string) => {
   const [block, ...more] = fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }).children
-  return !more.length && block?.type === "paragraph" && block.children.every((c) => c.type === "text") && !text.includes("\n")
+  // No line break however written (\r, &#10;), and no escape, whose backslash the caption would show.
+  return (
+    !more.length &&
+    block?.type === "paragraph" &&
+    block.children.every((c) => c.type === "text" && !/[\r\n]/.test(c.value)) &&
+    !/[\r\n\\]/.test(text)
+  )
 }
 
 /** Which answers rise as a caption by default: short plain text. */
