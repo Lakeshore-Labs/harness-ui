@@ -165,9 +165,8 @@
 /* The orb rests in its corner (data-corner), on the box's edge side of its prompt; what rises over it is placed by
    Floating UI (orb.tsx), within the room it reports (--avail-w, --avail-h). At the centre it is in the flow. */
 .orb-layer.docked { padding: 14px 20px; }
-/* Past the orbs before it in its corner (OrbLayer's --orb-stack). */
-.orb-layer.docked[data-corner^="b"] { justify-content: flex-end; padding-bottom: calc(14px + var(--orb-stack, 0px)); }
-.orb-layer.docked[data-corner^="t"] { justify-content: flex-start; padding-top: calc(14px + var(--orb-stack, 0px)); }
+.orb-layer.docked[data-corner^="b"] { justify-content: flex-end; padding-bottom: 14px; }
+.orb-layer.docked[data-corner^="t"] { justify-content: flex-start; padding-top: 14px; }
 .orb-layer.docked[data-corner$="r"] { align-items: flex-end; }
 .orb-layer.docked[data-corner$="l"] { align-items: flex-start; }
 .orb-layer.docked .orb { min-height: 82px; flex-direction: row-reverse; align-items: center; gap: 8px; }

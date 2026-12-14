@@ -51,6 +51,7 @@ const mcpAppsSandboxUrl = import.meta.env.VITE_SANDBOX_URL ?? `${location.protoc
 // that can't start ends.
 const Voice = lazy(() => import("./voice"))
 const LazyVoiceOrb = lazy(() => import("./voice").then((m) => ({ default: m.VoiceOrb })))
+const PageVoice = lazy(() => import("./voice").then((m) => ({ default: m.PageVoice })))
 function ComposerVoice({ children }: { children?: ReactNode }) {
   return <Suspense fallback={children}><Voice>{children}</Voice></Suspense>
 }
@@ -71,6 +72,11 @@ export function App() {
   return (
     <>
       {params.has("picker") ? <HarnessPicker>{(backend) => <Main backend={backend} />}</HarnessPicker> : <Main />}
+      {params.get("voice") === "agent" && (
+        <Suspense>
+          <PageVoice />
+        </Suspense>
+      )}
       <Toaster />
     </>
   )

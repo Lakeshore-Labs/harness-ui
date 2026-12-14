@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type CSSProperties,
   type ReactNode,
 } from "react"
 import {
@@ -27,6 +26,7 @@ import {
   ThreadMessage,
   useAgent,
   useMcpAppPane,
+  useMcpAppsHidden,
   useThreadComponents,
   type ThreadComponents,
 } from "@harness-ui/ui"
@@ -54,7 +54,6 @@ import {
 import { captionOf, shortPlainAnswer } from "./caption"
 import { OrbAppWindow } from "./orb-app-window"
 import { Shield } from "./orb-shield"
-import { useOrbStack } from "./orb-layer"
 import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
 
@@ -97,12 +96,10 @@ const savedCorner = (key: string, first: Corner): Corner => {
   }
   return first
 }
-// Where what rises over the docked orb opens, by its corner and whether another orb is stacked the way it would open
-// (OrbLayer): by default, away from the corner, up from a bottom one and down from a top one, along the orb's side;
-// covered, out to the side, along the corner's edge. A host gives its own (placement).
+// Where what rises over the docked orb opens, by its corner: away from it, up from a bottom one and down from a top one,
+// along the orb's side. A host gives its own (placement).
 const AWAY: Record<Corner, Placement> = { br: "top-end", bl: "top-start", tr: "bottom-end", tl: "bottom-start" }
-const BESIDE: Record<Corner, Placement> = { br: "left-end", bl: "right-end", tr: "left-start", tl: "right-start" }
-export const orbPlacement = (corner: Corner, covered: boolean): Placement => (covered ? BESIDE : AWAY)[corner]
+export const orbPlacement = (corner: Corner): Placement => AWAY[corner]
 
 /** The chat's voice call, when the host offers one: its credentials, as VoiceCall takes them, and the chat's own voice
  * session, drawn in the chat (DictationVoice, the chat's own AI); none when the page's session (ElevenLabsVoice) is drawn
@@ -119,9 +116,8 @@ export type OrbProps = {
    *  text (shortPlainAnswer); false, none; or the host's own test of the answer's text. An answer whose turn has an
    *  MCP app opens the conversation whatever this says: the app is there. */
   captions?: boolean | ((text: string) => boolean)
-  /** Where what rises over the docked orb opens, by its corner and whether another orb is stacked the way it would
-   *  open (OrbLayer), as a Floating UI placement; orbPlacement when none. */
-  placement?: (corner: Corner, covered: boolean) => Placement
+  /** Where what rises over the docked orb opens, by its corner, as a Floating UI placement; orbPlacement when none. */
+  placement?: (corner: Corner) => Placement
   /** The orb's shape; the glass sphere when none. */
   form?: ComponentType<FormProps>
   /** Rests in a corner of its box, to be dragged, instead of at its centre. */
@@ -186,15 +182,14 @@ function OrbChat({
   const answer = useAnswer()
   const caption =
     !!answer && (captions === true ? shortPlainAnswer(answer) : captions !== false && captions(answer)) && !error && !expanded && !folded
+  // Folded or under a caption, the conversation's inline MCP apps are hidden with it, and take no focus.
+  useMcpAppsHidden(folded || caption)
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
   const [corner, setCorner] = useState(() => savedCorner(spotKey, defaultCorner))
   const dragging = useDragControls()
   const [moving, setMoving] = useState(false)
-  // Past the other orbs docked in this corner (OrbLayer), along its edge.
-  const cluster = useRef<HTMLDivElement>(null)
-  const { offset: stacked, covered } = useOrbStack(corner, cluster, docked)
   const drop = () => {
     const eyeEl = layer.current?.querySelector(".orb-handle")
     if (!layer.current || !eyeEl) return // gone while it was dragged
@@ -219,7 +214,7 @@ function OrbChat({
     update,
   } = useFloating({
     strategy: "fixed",
-    placement: placement(corner, covered),
+    placement: placement(corner),
     transform: false,
     whileElementsMounted: docked ? autoUpdate : undefined,
     middleware: [
@@ -245,7 +240,6 @@ function OrbChat({
       data-harness-ui-private
       className={`orb-layer ${docked ? "docked" : ""}`}
       data-corner={docked ? corner : undefined}
-      style={stacked ? ({ "--orb-stack": `${stacked}px` } as CSSProperties) : undefined}
     >
       {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
       {voice?.session}
@@ -324,10 +318,7 @@ function OrbChat({
         ) : null}
       </div>
       <motion.div
-        ref={(el: HTMLDivElement | null) => {
-          cluster.current = el
-          setReference(el)
-        }}
+        ref={setReference}
         className="orb"
         layout
         drag={docked}
