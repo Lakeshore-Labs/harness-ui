@@ -47,8 +47,13 @@ type Open = { id: string; title: string; full: boolean } | null
 type Size = { width: number; height: number }
 type Report = { description: string; value: string }
 type Post = (method: string, params: unknown) => Promise<unknown> // to the thread's route
+// The kind of pane an expanded app is drawn in, as its host says (useMcpAppPane): a pane beside or over the thread is
+// "fullscreen", as claude.ai reports its own pane; a floating window over the page is MCP Apps' "pip".
+type PaneMode = "fullscreen" | "pip"
 type McpApps = {
   open: Open
+  paneMode: PaneMode
+  setPaneMode?: (mode: PaneMode) => void
   setOpen?: (open: Open | ((open: Open) => Open)) => void // none: no pane (a view outside a thread), inline only
   pane: HTMLElement | null
   setPane: (pane: HTMLElement | null) => void
@@ -123,6 +128,7 @@ export function useMcpApps(
   }
   const [pane, setPane] = useState<HTMLElement | null>(null)
   const [paneSize, setPaneSize] = useState<Size>({ width: 0, height: 0 })
+  const [paneMode, setPaneMode] = useState<PaneMode>("fullscreen")
   const [toolsOf, setServerTools] = useState<{ url?: string; all: Record<string, Tool[]> }>({ all: {} })
   const [widths, setWidths] = useState<Record<string, number>>({})
   useEffect(() => {
@@ -210,8 +216,8 @@ export function useMcpApps(
     [threadId, sandboxUrl]
   )
   const value = useMemo<McpApps>(
-    () => ({ open, setOpen, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
-    [open, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
+    () => ({ open, setOpen, paneMode, setPaneMode, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
+    [open, paneMode, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
   )
   return { value, runContext }
 }
@@ -311,13 +317,13 @@ function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part
       styles: hostStyles(),
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      displayMode: expanded ? "fullscreen" : "inline",
-      availableDisplayModes: apps.setOpen ? ["inline", "fullscreen"] : ["inline"],
+      displayMode: expanded ? apps.paneMode : "inline",
+      availableDisplayModes: apps.setOpen ? ["inline", apps.paneMode] : ["inline"],
       containerDimensions: expanded ? apps.paneSize : { width: apps.widths[id] ?? 0, maxHeight: INLINE_MAX_HEIGHT },
       // MCP Apps: toolInfo.id is the tools/call request's JSON-RPC id, which the agent sent, not the page.
       ...(tool && { toolInfo: { tool: tool as never } }),
     }),
-    [dark, expanded, apps.paneSize, apps.widths, apps.setOpen, id, tool]
+    [dark, expanded, apps.paneMode, apps.paneSize, apps.widths, apps.setOpen, id, tool]
   )
   // What the handlers read when the view asks: this render's (goose's refs).
   const now = useRef({ apps, expanded, title, app, hostContext, aui, onFail, height: undefined as number | undefined, border: false, settling: false })
@@ -413,10 +419,11 @@ function AppView({ apps, part, tool, title, box, onFail }: { apps: McpApps; part
     // only on a press handled within 250 ms (Claude's).
     b.onrequestdisplaymode = async ({ mode }, extra) => {
       const { expanded, title, apps } = now.current
-      const { setOpen } = apps
+      const { setOpen, paneMode } = apps
       const allowed = b.getAppCapabilities()?.availableDisplayModes
-      if (!setOpen || !pressed(extra, 250) || mode === "pip" || (allowed && !allowed.includes(mode))) return { mode: expanded ? "fullscreen" : "inline" }
-      if (mode === "fullscreen") setOpen({ id, title, full: false })
+      if (!setOpen || !pressed(extra, 250) || (mode !== "inline" && mode !== paneMode) || (allowed && !allowed.includes(mode)))
+        return { mode: expanded ? paneMode : "inline" }
+      if (mode === paneMode) setOpen({ id, title, full: false })
       else setOpen((o) => (o?.id === id ? null : o))
       return { mode }
     }
@@ -627,10 +634,11 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
         if (probe) probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden"
         const o = probe?.getBoundingClientRect() ?? { left: 0, top: 0 }
         probe?.remove()
-        return void setStyle(box, { visibility: "visible", position: "fixed", zIndex: "20", left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+        // Over a pane, on the page's background, as the pane's own is: a host's pane may let the page show through.
+        return void setStyle(box, { visibility: "visible", position: "fixed", zIndex: "20", background: "var(--background)", left: `${r.left - o.left}px`, top: `${r.top - o.top}px`, width: `${r.width}px`, height: `${r.height}px` })
       }
       const v = viewport.getBoundingClientRect()
-      setStyle(box, { visibility: "visible", position: "absolute", zIndex: "", left: `${r.left - v.left + viewport.scrollLeft}px`, top: `${r.top - v.top + viewport.scrollTop}px`, width: `${r.width}px`, height: "" })
+      setStyle(box, { visibility: "visible", position: "absolute", zIndex: "", background: "", left: `${r.left - v.left + viewport.scrollLeft}px`, top: `${r.top - v.top + viewport.scrollTop}px`, width: `${r.width}px`, height: "" })
     }
     pin()
     const sized = new ResizeObserver(() => {
@@ -641,7 +649,8 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
     window.addEventListener("resize", pin)
     // Over a pane that moves (a host's window, dragged), pinned again as it moves: Floating UI's autoUpdate, which sees
     // a move by its layout shift as well as a resize or a scroll.
-    const follow = expanded && pane ? autoUpdate(pane, box, pin) : undefined
+    // Not on a scroll: a pane doesn't move as a chat scrolls.
+    const follow = expanded && pane ? autoUpdate(pane, box, pin, { ancestorScroll: false }) : undefined
     return () => {
       sized.disconnect()
       window.removeEventListener("resize", pin)
@@ -697,7 +706,7 @@ function PlacedApp({ apps, part, children }: { apps: McpApps; part: ToolCallMess
 /** The open app beside the thread, or over the thread and its panels ("Open fullscreen"); inside
  *  a `relative` parent, which fullscreen fills. */
 export function McpAppPane() {
-  const app = useMcpAppPane()
+  const app = useMcpAppPane("fullscreen")
   // goose's: Esc leaves it, and its close button has the focus, so Esc reaches the page
   // (useDisplayMode.ts:191-199); goose's fullscreen is a modal overlay, this pane isn't, so only an
   // Esc within the pane (onKeyDown below), not one in the composer or a menu.
@@ -737,9 +746,13 @@ export function McpAppPane() {
 
 /** The open app, for a host's own frame round it in place of McpAppPane (the orb's window): which it is, how to
  *  change or close it, and where its view goes (setPane, the element the view is drawn over). Null while none is open
- *  or outside a thread. */
-export function useMcpAppPane() {
+ *  or outside a thread. mode, from the host that draws the pane, is its kind: "fullscreen" beside or over the thread (McpAppPane's),
+ *  "pip" a floating window over the page (MCP Apps' display modes). */
+export function useMcpAppPane(mode?: PaneMode) {
   const apps = useContext(McpAppsContext)
+  // The pane's kind, said by the host that draws it: what an expanded app is told it is in and may ask for.
+  const setPaneMode = apps?.setPaneMode
+  useEffect(() => void (mode && setPaneMode?.(mode)), [setPaneMode, mode])
   if (!apps?.open || !apps.setOpen) return null
   return { open: apps.open, setOpen: apps.setOpen, setPane: apps.setPane }
 }
@@ -789,6 +802,7 @@ export function McpAppView({ app, input, toolName, client, sandboxUrl, className
   const apps = useMemo<McpApps>(
     () => ({
       open: null,
+      paneMode: "fullscreen",
       pane: null,
       setPane: () => {},
       paneSize: { width: 0, height: 0 },

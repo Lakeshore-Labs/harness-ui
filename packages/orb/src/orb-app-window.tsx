@@ -3,42 +3,71 @@
 // and pinned over this window's body (setPane), so it is never reloaded on the way, and the answer says it is shown in
 // another pane, with "Show here". The window's one control puts it back in the answer, as Escape does; it is moved by
 // its title bar (motion's drag, inside the page) and sized from its corner.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { motion, useDragControls } from "motion/react"
 import { Minimize2 } from "lucide-react"
 import { useMcpAppPane } from "@harness-ui/ui"
+import { Shield } from "./orb-shield"
 
-const MIN = { width: 360, height: 260 }
+const MIN = { width: 320, height: 240 }
+const STEP = 24 // a key's resize
+
+// Its first size, within the screen, and its place, centred across it near the top.
+const first = () => {
+  const width = Math.max(MIN.width, Math.min(640, innerWidth - 32))
+  const height = Math.max(MIN.height, Math.min(460, innerHeight - 96))
+  return { width, height, left: Math.max(8, (innerWidth - width) / 2), top: Math.max(8, Math.min(innerHeight * 0.08, innerHeight - height - 8)) }
+}
+const fit = (width: number, height: number) => ({
+  width: Math.max(MIN.width, Math.min(innerWidth - 16, width)),
+  height: Math.max(MIN.height, Math.min(innerHeight - 16, height)),
+})
 
 export function OrbAppWindow() {
-  const app = useMcpAppPane()
+  const app = useMcpAppPane("pip") // a floating window over the page: MCP Apps' picture-in-picture
+  // Drawn afresh each time an app opens in it, so it opens to fit the screen as it is then.
+  return app ? <Window app={app} /> : null
+}
+
+function Window({ app }: { app: NonNullable<ReturnType<typeof useMcpAppPane>> }) {
   const drag = useDragControls()
   const room = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLButtonElement>(null)
-  const [size, setSize] = useState({ width: 640, height: 460 })
-  // Opened, its button has the focus, so Escape reaches it (McpAppPane's, after goose's useDisplayMode.ts:191-199).
-  const shown = Boolean(app)
-  useEffect(() => void (shown && back.current?.focus()), [shown])
-  if (!app) return null
+  const [place] = useState(first)
+  const [size, setSize] = useState(() => ({ width: place.width, height: place.height }))
+  const [moving, setMoving] = useState(false)
+  // Opened, its button has the focus, so Escape reaches it (McpAppPane's, after goose's useDisplayMode.ts:191-199); put
+  // back, the focus goes back where it was (the answer's Expand), else to the prompt.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    back.current?.focus()
+    return () => {
+      const to = before?.isConnected ? before : document.querySelector<HTMLElement>(".orb-input")
+      to?.focus()
+    }
+  }, [])
   const { open, setOpen, setPane } = app
   const putBack = () => setOpen(null)
 
-  const resize = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const resize = (e: ReactPointerEvent<HTMLButtonElement>) => {
     e.preventDefault()
     const grip = e.currentTarget
     grip.setPointerCapture(e.pointerId)
     const from = { x: e.clientX, y: e.clientY, ...size }
-    const move = (m: PointerEvent) =>
-      setSize({
-        width: Math.max(MIN.width, Math.min(innerWidth - 16, from.width + m.clientX - from.x)),
-        height: Math.max(MIN.height, Math.min(innerHeight - 16, from.height + m.clientY - from.y)),
-      })
+    const move = (m: PointerEvent) => setSize(fit(from.width + m.clientX - from.x, from.height + m.clientY - from.y))
     const done = () => {
       grip.removeEventListener("pointermove", move)
       grip.removeEventListener("lostpointercapture", done)
     }
     grip.addEventListener("pointermove", move)
     grip.addEventListener("lostpointercapture", done)
+  }
+  // The arrow keys size it too, as the chat's modal's resize handle does.
+  const resizeByKey = (e: ReactKeyboardEvent) => {
+    const by = { ArrowRight: [STEP, 0], ArrowLeft: [-STEP, 0], ArrowDown: [0, STEP], ArrowUp: [0, -STEP] }[e.key]
+    if (!by) return
+    e.preventDefault()
+    setSize(fit(size.width + by[0], size.height + by[1]))
   }
 
   return (
@@ -47,19 +76,17 @@ export function OrbAppWindow() {
         role="dialog"
         aria-label={open.title}
         className="orb-window"
-        style={size}
+        style={{ ...size, left: place.left, top: place.top }}
         drag
         dragControls={drag}
         dragListener={false}
         dragMomentum={false}
         dragElastic={0}
         dragConstraints={room}
-        // While it is dragged, frames take no pointer events: a release over the app's frame would go to the frame's
-        // document, and the drag would never end.
-        onDragStart={() => (document.documentElement.dataset.orbDragging = "")}
-        onDragEnd={() => delete document.documentElement.dataset.orbDragging}
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
+        onDragStart={() => setMoving(true)}
+        onDragEnd={() => setMoving(false)}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && !e.defaultPrevented) putBack()
         }}
@@ -82,12 +109,20 @@ export function OrbAppWindow() {
             <Minimize2 size={14} aria-hidden="true" />
           </button>
         </header>
-        {/* The app's view is pinned over this (mcp-apps.tsx). */}
+        {/* The app's view is under this, pinned over it (mcp-apps.tsx). */}
         <div ref={setPane} className="orb-window-body" />
         <div className="orb-window-edge">
-          <div className="orb-window-grip" onPointerDown={resize} aria-hidden="true" />
+          <button
+            type="button"
+            className="orb-window-grip"
+            onPointerDown={resize}
+            onKeyDown={resizeByKey}
+            aria-label="Resize the window (arrow keys)"
+            title="Drag, or use the arrow keys, to resize"
+          />
         </div>
       </motion.div>
+      {moving ? <Shield /> : null}
     </div>
   )
 }

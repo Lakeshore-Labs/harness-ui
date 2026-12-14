@@ -83,7 +83,8 @@ function Main({ backend = url }: { backend?: string }) {
       <>
         <HostPage />
         <Suspense>
-          <OrbsChat provider={{ ...options, url: backend, threadId: undefined, onThreadChange: undefined }} url2={params.get("url2") ?? undefined} />
+          {/* Not the page's getRunContext: it says a call is on to every chat on the page, and a call is one chat's. */}
+          <OrbsChat provider={{ ...options, url: backend, threadId: undefined, onThreadChange: undefined, getRunContext: undefined }} url2={params.get("url2") ?? undefined} />
         </Suspense>
       </>
     )

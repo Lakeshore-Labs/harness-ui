@@ -26,6 +26,7 @@ import {
   ThreadLoadEarlier,
   ThreadMessage,
   useAgent,
+  useMcpAppPane,
   useThreadComponents,
   type ThreadComponents,
 } from "@harness-ui/ui"
@@ -51,6 +52,7 @@ import {
   type State,
 } from "./orb-forms"
 import { OrbAppWindow } from "./orb-app-window"
+import { Shield } from "./orb-shield"
 import { useOrbStack } from "./orb-layer"
 import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
@@ -72,17 +74,16 @@ function useOrbState(call: OrbCall): State {
   return typing || call.status === "connected" ? "listening" : "idle"
 }
 
-/** The last answer's text, once it is complete: only a complete answer rises as a caption, and not one with an MCP
- * app, which opens the conversation, where the app is. */
+/** The last answer's text, once it is complete: only a complete answer rises as a caption, and not one whose turn has
+ * an MCP app, which opens the conversation, where the app is. */
 function useAnswer() {
   return useAuiState((s) => {
     const m = s.thread.messages.at(-1)
-    if (
-      s.thread.isRunning ||
-      m?.role !== "assistant" ||
-      m.status?.type !== "complete" ||
-      m.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://"))
-    )
+    if (s.thread.isRunning || m?.role !== "assistant" || m.status?.type !== "complete") return ""
+    // The turn is every message since the person's last: the agent's tool calls (an app among them) may be in an
+    // earlier message of it than the text that ends it.
+    const turn = s.thread.messages.slice(s.thread.messages.findLastIndex((x) => x.role === "user") + 1)
+    if (turn.some((x) => x.content.some((p) => p.type === "tool-call" && p.mcp?.app?.resourceUri?.startsWith("ui://"))))
       return ""
     return m.content
       .flatMap((p) => (p.type === "text" ? [p.text] : []))
@@ -102,11 +103,16 @@ export type Corner = "br" | "bl" | "tr" | "tl"
 const CORNERS: Corner[] = ["br", "bl", "tr", "tl"]
 const savedCorner = (key: string, first: Corner): Corner => {
   try {
-    const c = localStorage.getItem(key) as Corner | null
-    return c && CORNERS.includes(c) ? c : first
+    const kept = localStorage.getItem(key)
+    if (kept && CORNERS.includes(kept as Corner)) return kept as Corner
+    // The spot an earlier orb kept: held by its box's edges nearest it, below in the upper half, rightward in the left.
+    const spot = JSON.parse(kept ?? "null") as { below?: unknown; rightward?: unknown } | null
+    if (typeof spot?.below === "boolean" && typeof spot.rightward === "boolean")
+      return `${spot.below ? "t" : "b"}${spot.rightward ? "l" : "r"}` as Corner
   } catch {
-    return first
+    // no storage, or nothing kept that names a corner
   }
+  return first
 }
 // Away from the corner: up from a bottom corner, down from a top one, along the orb's side; with another orb stacked
 // that way (OrbLayer), out to the side, along the corner's edge.
@@ -172,6 +178,8 @@ function OrbChat({
 }: Omit<OrbProps, "components">) {
   const { error } = useAgent()
   const { ComposerTriggers, ComposerQueue } = useThreadComponents()
+  // An MCP app open in the window: its view is drawn from the conversation, which stays usable for it when folded.
+  const appInWindow = Boolean(useMcpAppPane())
   const call = useVoiceCall(voice?.credentials ?? noCredentials)
   const running = useAuiState((s) => s.thread.isRunning)
   const state = useOrbState(call)
@@ -192,12 +200,15 @@ function OrbChat({
   const layer = useRef<HTMLDivElement>(null)
   const [corner, setCorner] = useState(() => savedCorner(spotKey, defaultCorner))
   const dragging = useDragControls()
+  const [moving, setMoving] = useState(false)
   // Past the other orbs docked in this corner (OrbLayer), along its edge.
   const cluster = useRef<HTMLDivElement>(null)
   const { offset: stacked, covered } = useOrbStack(corner, cluster, docked)
   const drop = () => {
-    const room = layer.current!.getBoundingClientRect()
-    const eye = layer.current!.querySelector(".orb-handle")!.getBoundingClientRect()
+    const eyeEl = layer.current?.querySelector(".orb-handle")
+    if (!layer.current || !eyeEl) return // gone while it was dragged
+    const room = layer.current.getBoundingClientRect()
+    const eye = eyeEl.getBoundingClientRect()
     const x = eye.left + eye.width / 2 - room.left,
       y = eye.top + eye.height / 2 - room.top
     const next = `${y < room.height / 2 ? "t" : "b"}${x < room.width / 2 ? "l" : "r"}` as Corner
@@ -247,8 +258,7 @@ function OrbChat({
     >
       {/* The chat's own voice session (DictationVoice), drawn in the chat: it draws nothing. */}
       {voice?.session}
-      {/* An MCP app that needs room, in a window on the page; under its view, which the answer draws over it. */}
-      <OrbAppWindow />
+      {moving ? <Shield /> : null}
       {/* What rises over the orb: the greeting, a caption, the conversation, or the button that brings it back. */}
       <div
         ref={docked ? setFloating : undefined}
@@ -272,6 +282,7 @@ function OrbChat({
             className="orb-talk"
             aria-label="Conversation"
             data-collapsed={folded || caption || undefined}
+            inert={(folded || caption) && !appInWindow}
           >
             {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
             <header className="orb-talk-head" inert={folded || caption}>
@@ -334,9 +345,9 @@ function OrbChat({
         dragMomentum={false}
         dragSnapToOrigin
         onDrag={update}
-        onDragStart={() => (document.documentElement.dataset.orbDragging = "")}
+        onDragStart={() => setMoving(true)}
         onDragEnd={() => {
-          delete document.documentElement.dataset.orbDragging
+          setMoving(false)
           drop()
         }}
       >
@@ -345,11 +356,12 @@ function OrbChat({
         <div className="orb-sky">
           <div
             className="orb-handle"
-            role="button"
-            tabIndex={0}
+            // A button only when it has a call to start or end; without one it is the orb alone.
+            role={toggleCall ? "button" : undefined}
+            tabIndex={toggleCall ? 0 : undefined}
             aria-label={
               !voice
-                ? name
+                ? undefined
                 : onCall
                   ? `End the call with ${name}`
                   : `Talk to ${name}`
@@ -430,6 +442,9 @@ function OrbChat({
           </ComposerPrimitive.Root>
         </ComposerPrimitive.TriggerPopoverRoot>
       </motion.div>
+      {/* An MCP app that needs room, in a window on the page: after what rises over the orb, so its title bar is
+          over the conversation; its body lets the app's view, drawn from the answer, show and take the pointer. */}
+      <OrbAppWindow />
     </div>
   )
 }

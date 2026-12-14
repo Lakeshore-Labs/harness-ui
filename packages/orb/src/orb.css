@@ -118,7 +118,8 @@
 .orb-talk { position: relative; width: min(680px, calc(100% - 32px)); max-height: 60%; min-height: 0; margin-bottom: 8px; display: flex; flex-direction: column; border-radius: var(--card-r, 14px); }
 .orb-talk::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
   background: var(--g-fill); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow); }
-.orb-talk:not([data-collapsed]) { animation: g-rise-in .5s var(--g-ease); }
+/* It rises in by its glass, header and messages, not its scroll area: an app's view there is held by what it is in. */
+.orb-talk:not([data-collapsed])::before, .orb-talk:not([data-collapsed]) > .orb-talk-head, .orb-talk:not([data-collapsed]) .orb-messages { animation: g-rise-in .5s var(--g-ease); }
 .orb-talk[data-collapsed] { height: 0; max-height: 0; margin: 0; overflow: hidden; }
 .orb-talk[data-collapsed]::before { display: none; }
 @keyframes g-rise-in { from { opacity: 0; translate: 0 18px; } }
@@ -133,22 +134,24 @@
 
 /* ---------- an MCP app's window ---------- */
 /* Over the page, under the app's view, which is pinned over its body (mcp-apps.tsx). */
-/* Before what rises over the orb in the layer, so the app's view, drawn from its answer there, paints over it. */
+/* After what rises over the orb in the layer, so its title bar paints over the conversation. */
 .orb-layer > .orb-window-room { position: fixed; inset: 8px; pointer-events: none; }
-.orb-window { position: absolute; top: max(24px, 8vh); left: 50%; translate: -50% 0; display: flex; flex-direction: column; min-width: 0; pointer-events: auto;
-  border-radius: var(--card-r, 14px); overflow: hidden; background: var(--menu-bg, var(--popover)); color: var(--g-ink);
+/* Only its title bar and edge take the pointer: the app's view under its body takes the rest. */
+.orb-window { position: absolute; display: flex; flex-direction: column; min-width: 0; pointer-events: none;
+  border-radius: var(--card-r, 14px); overflow: hidden; color: var(--g-ink);
   border: 1px solid var(--g-edge); box-shadow: 0 24px 80px -24px rgb(0 0 0 / .45), var(--g-shadow); }
-.orb-window-bar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid var(--g-edge); }
+.orb-window-bar { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid var(--g-edge); background: var(--menu-bg, var(--popover)); }
 .orb-window-bar:active { cursor: grabbing; }
 .orb-window-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--g-font); }
 .orb-window-back { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--g-ink-2); cursor: pointer; }
 .orb-window-back:hover { background: var(--g-fill-2); color: var(--g-ink); }
-.orb-window-body { flex: 1; min-height: 0; }
-/* While a window is dragged, no frame takes the pointer (orb-app-window.tsx). */
-[data-orb-dragging] iframe { pointer-events: none; }
+/* The app's view is under it, pinned over it (mcp-apps.tsx): it shows through, and takes the pointer. */
+.orb-window-body { flex: 1; min-height: 0; pointer-events: none; }
+/* Over the whole page while the orb or a window is dragged (orb-shield.tsx). */
+.orb-shield { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; }
 /* Its corner grip is below the body, which the app's view covers. */
-.orb-window-edge { flex: none; height: 14px; position: relative; }
-.orb-window-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none;
+.orb-window-edge { pointer-events: auto; flex: none; height: 14px; position: relative; background: var(--menu-bg, var(--popover)); }
+.orb-window-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; padding: 0; border: 0; cursor: nwse-resize; touch-action: none;
   background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--foreground) 22%, transparent) 50% 60%, transparent 60% 70%, color-mix(in srgb, var(--foreground) 22%, transparent) 70% 80%, transparent 80%); }
 
 /* ---------- a short answer, risen out of the orb ---------- */

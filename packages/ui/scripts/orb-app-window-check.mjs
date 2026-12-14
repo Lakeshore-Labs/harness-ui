@@ -1,6 +1,7 @@
 // The orb's MCP app window in a real browser: the demo app (apps/web, served by Vite) as the orb (?layout=orb) talks to
-// a stub of the bridge's routes (page.route), whose first run replays traffic/claude-30-mcp-app: its answer shows the
-// get-time app, a view in the sandbox proxy page (sandbox-host.mjs). The app opens in the answer; expanded, it is in the
+// a stub of the bridge's routes (page.route), whose first run replays what the bridge sends for traffic/claude-30-mcp-app
+// (internal/agui/testdata/claude-30-mcp-app.jsonl): the get-time app's call on one message and the answer's text on the
+// next, the app a view in the sandbox proxy page (sandbox-host.mjs). The app opens in the answer; expanded, it is in the
 // orb's window on the page, its view pinned over the window's body and never reloaded; the window is dragged and sized;
 // hidden, the conversation keeps it; put back, it is in the answer again. Outside the build.
 // Usage: node packages/ui/scripts/orb-app-window-check.mjs [path to playwright-core]
@@ -16,11 +17,9 @@ const { chromium } = await import(pw.includes("/") ? resolve(pw, "index.mjs") : 
 const PORT = 5308
 const origin = `http://localhost:${PORT}`
 
-const rows = readFileSync(resolve(root, "traffic/claude-30-mcp-app/agui.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
-const runId = rows.find((r) => r.dir === "req" && r.path.endsWith("/runs")).id
-const created = rows.find((r) => r.dir === "req" && r.method === "POST" && r.path === "/threads").id
-const thread = JSON.parse(rows.find((r) => r.dir === "res" && r.id === created).frame).id
-const recorded = rows.filter((r) => r.id === runId && r.dir === "res").map((r) => `${r.frame}\n\n`).join("")
+const events = readFileSync(resolve(root, "internal/agui/testdata/claude-30-mcp-app.jsonl"), "utf8").split("\n").filter(Boolean)
+const thread = JSON.parse(events[0]).threadId
+const recorded = events.map((e) => `data: ${e}\n\n`).join("")
 
 // The view: it initializes as an app does and counts its clicks, so a reload (a count back at 0) shows.
 const html = `<!doctype html><html><body style="margin:0;height:100vh;display:grid;place-items:center;font:16px sans-serif">
@@ -129,6 +128,21 @@ try {
   await page.waitForTimeout(600)
   const back = { windows: await page.locator(".orb-window").count(), frame: await rect(frameEl), talk: await rect(talk), clicks: await frame.evaluate(() => window.clicks) }
   check("put back, the window goes and the app is in the answer again, not reloaded", back.windows === 0 && back.clicks === 2 && back.frame.w > 200 && back.frame.y >= back.talk.y, back)
+
+  // On a phone-wide screen the window opens within it, and the keyboard sizes it from its grip.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.waitForTimeout(500)
+  await frameEl.evaluate((e) => e.scrollIntoView({ block: "center" }))
+  await talk.getByRole("button", { name: "Expand view" }).click()
+  await page.waitForTimeout(800)
+  const narrow = await rect(page.locator(".orb-window"))
+  check("on a narrow screen the window opens within it", narrow.x >= 0 && narrow.x + narrow.w <= 390 && narrow.w >= 300, narrow)
+  await page.locator(".orb-window-grip").focus()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  await page.waitForTimeout(300)
+  const taller = await rect(page.locator(".orb-window"))
+  check("the arrow keys on its grip size it", taller.h === narrow.h + 48 && taller.x === narrow.x, { narrow, taller })
 } finally {
   await browser.close()
   vite.kill()
