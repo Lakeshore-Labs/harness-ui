@@ -96,3 +96,13 @@ test("a save that ends after another thread was opened is a switch", { timeout: 
   assert.notEqual(host.key, onSaved, "opening the saved thread from t2 is another thread")
   root.unmount()
 })
+
+test("a new thread opened from a new thread is another thread", { timeout: 20000 }, async (t) => {
+  t.mock.method(console, "warn", () => {})
+  const { host, root } = await mount(server().fetch)
+  const before = host.key
+  await host.runtime.threads.switchToNewThread()
+  await tick(100)
+  assert.deepEqual([host.threadId, host.key !== before], ["", true])
+  root.unmount()
+})
