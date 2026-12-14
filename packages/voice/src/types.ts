@@ -10,6 +10,9 @@ export interface VoiceSessionConfig {
 // One call, as its session reports on it (not Happy's: Happy's session wrote its store, and had one call). What a
 // replaced call's session says is dropped, so a session's late teardown never reaches the call after it.
 export interface CallHandle {
+  // Whether the call is still on and still this one: a session checks it after anything it awaits (a microphone
+  // permission), and goes no further once it is not.
+  live(): boolean
   status(status: ConversationStatus | "error"): void
   mode(mode: ConversationMode): void
   // The voice agent's tools, for the call's thread (a provider's hosted agent calls them).

@@ -34,6 +34,8 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
       call.status("error")
       throw error
     }
+    // Stopped or replaced while the person was asked for the microphone: no conversation for it.
+    if (!call.live()) return null
 
     if (!config.conversationToken && !config.agentId) {
       call.status("error")
@@ -91,22 +93,22 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
     }
   }
 
+  // The SDK lets its conversation go before it says it disconnected (ConversationProvider.js@1.23.1:119), and throws
+  // "No active conversation" for anything sent then; what is sent while the call ends is let go.
   sendTextMessage(message: string): void {
-    if (!conversationInstance) {
-      console.warn("Realtime voice session not initialized")
-      return
+    try {
+      conversationInstance?.sendUserMessage(message)
+    } catch (error) {
+      console.warn("Realtime voice: not sent as the call ends:", error)
     }
-
-    conversationInstance.sendUserMessage(message)
   }
 
   sendContextualUpdate(update: string): void {
-    if (!conversationInstance) {
-      console.warn("Realtime voice session not initialized")
-      return
+    try {
+      conversationInstance?.sendContextualUpdate(update)
+    } catch (error) {
+      console.warn("Realtime voice: not sent as the call ends:", error)
     }
-
-    conversationInstance.sendContextualUpdate(update)
   }
 
   // assistant-ui's ElevenLabs example (elevenlabs-voice-adapter.ts@8227544:28-31)
@@ -126,19 +128,22 @@ class RealtimeVoiceSessionImpl implements VoiceSession {
 
 // :112-209
 function RealtimeVoiceSession() {
+  // useConversation gives a new object each render: the latest is the one used, and the session is registered once.
   const conversation = useConversation()
+  useLayoutEffect(() => {
+    conversationInstance = conversation
+  }, [conversation])
 
   // A layout effect, not Happy's passive one: it runs in the commit that renders a VoiceCall beside it, so a
   // click can't come first and find no session ("No voice session registered"), as agent-react registers its
   // runtime (packages/agent-react/src/index.ts:314). Unregistered when it goes.
   useLayoutEffect(() => {
-    conversationInstance = conversation
     const unregister = registerVoiceSession(new RealtimeVoiceSessionImpl())
     return () => {
       unregister()
       conversationInstance = null
     }
-  }, [conversation])
+  }, [])
 
   // This component doesn't render anything visible
   return null

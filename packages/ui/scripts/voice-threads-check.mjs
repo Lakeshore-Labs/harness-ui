@@ -34,7 +34,7 @@ try {
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
     // Thread t1 is there, with nothing in it yet.
     if (path === "/threads/t1") return json({ messages: [], running: false })
-    return path === "/threads" ? json([]) : json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
+    return path === "/threads" ? json([{ id: "t1", title: "One", running: false }]) : json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
   })
   await page.goto("about:blank")
   await page.goto(`${origin}/check.html`)
@@ -77,12 +77,21 @@ try {
     const again = shown()
     await agents.a.runtime.threads.switchToNewThread()
     await wait()
-    return { before, inA, inB, ends: endsAtB, again, switched: shown(), call: voiceStore.getState().realtimeStatus }
+    const switched = shown()
+    const callAfterSwitch = voiceStore.getState().realtimeStatus
+    // The second chat is on a new thread, not yet saved: a call there, then a saved thread opened in it, ends too.
+    document.querySelector("#b button").click()
+    await wait()
+    const onNew = shown()
+    await agents.b.runtime.threads.switchToThread("t1")
+    await wait()
+    return { before, inA, inB, ends: endsAtB, again, switched, call: callAfterSwitch, onNew, fromNew: shown(), last: voiceStore.getState().realtimeStatus }
   }, { ui: resolve(ui, "src"), voice: resolve(ui, "../voice/src") })
   check("two chats, no call: both offer one", got.before.join() === "start,start", got)
   check("a call started in the first chat is that chat's: the other still offers one", got.inA.join() === "call,start", got)
   check("a call started in the second ends the first's: one call on the page", got.inB.join() === "start,call" && got.ends === 1, got)
   check("another thread opened in a chat ends that chat's call, which was the first thread's", got.again.join() === "call,start" && got.switched.join() === "start,start" && got.call === "disconnected", got)
+  check("a saved thread opened in a chat whose call began on a new thread ends that call too", got.onNew.join() === "start,call" && got.fromNew.join() === "start,start" && got.last === "disconnected", got)
 } finally {
   await browser.close()
   vite.kill()
