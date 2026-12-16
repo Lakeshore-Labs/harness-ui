@@ -136,10 +136,10 @@
 .orb-talk-head button:hover:not(:disabled) { background: var(--g-fill-2); color: var(--g-ink); }
 .orb-talk-head button[aria-pressed="true"] { background: var(--g-fill-2); color: var(--g-ink); }
 .orb-talk-head button:disabled { opacity: .4; cursor: default; }
-/* Under the header: the conversation, and the chats over it. */
+/* Under the header: the conversation, and the chats over it, opaque, since a menu's background may not be. */
 .orb-body { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; border-radius: 0 0 var(--card-r, 14px) var(--card-r, 14px); }
 .orb-talk[data-listing] { min-height: min(360px, var(--avail-h, 60dvh)); }
-.orb-chats { position: absolute; inset: 8px 1px 1px; z-index: 3; overflow-y: auto; padding: 4px 10px 12px; border-radius: inherit; background: var(--menu-bg, var(--popover)); color: var(--popover-foreground, var(--g-ink)); }
+.orb-chats { position: absolute; inset: 8px 1px 1px; z-index: 3; overflow-y: auto; padding: 4px 10px 12px; border-radius: inherit; background: var(--background); color: var(--foreground); }
 /* Docked, the corner away from the orb, marked faintly, sizes the conversation. */
 .orb-talk-grip { position: absolute; z-index: 4; width: 16px; height: 16px; padding: 0; border: 0 solid color-mix(in srgb, var(--foreground) 24%, transparent); background: none; cursor: nwse-resize; touch-action: none; outline: none; }
 .orb-talk-grip:hover { border-color: color-mix(in srgb, var(--foreground) 55%, transparent); }

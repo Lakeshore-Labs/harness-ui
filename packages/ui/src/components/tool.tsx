@@ -263,9 +263,15 @@ const runningTitle = (said: string, shell: boolean) => (shell ? `Running ${said}
 /** The title of the call the thread runs now, as its line shows it (ToolLine); none between calls. For a host that
  *  shows the turn while its conversation is hidden (the orb). */
 export function useRunningCall() {
-  const call = useAuiState((s) =>
-    s.thread.isRunning ? s.thread.messages.at(-1)?.content.findLast((p) => p.type === "tool-call" && p.result === undefined) : undefined,
-  ) as Part | undefined
+  // In the last turn, not the last message: approved, a call runs on in the next run, whose answer is a later message.
+  const call = useAuiState((s) => {
+    if (!s.thread.isRunning) return undefined
+    const turn = s.thread.messages.slice(s.thread.messages.findLastIndex((m) => m.role === "user") + 1)
+    for (const m of turn.toReversed()) {
+      const open = m.content.findLast((p) => p.type === "tool-call" && p.result === undefined)
+      if (open) return open
+    }
+  }) as Part | undefined
   const acp = useToolActivity(call?.toolCallId ?? "")
   const terminal = useTerminal(call?.toolCallId ?? "")
   if (!call) return undefined

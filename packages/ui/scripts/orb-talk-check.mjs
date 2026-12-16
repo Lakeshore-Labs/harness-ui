@@ -47,8 +47,8 @@ const agent = createServer((req, res) => {
       finish = () => (send(live.slice(ended)), res.end())
       return
     }
-    send(asked)
-    return res.end()
+    if (runs === 2) return send(asked), res.end()
+    return send(approve.slice(asked.length, asked.length + 2)) // answered Yes, the command runs on in the next run
   }
   json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
 })
@@ -131,6 +131,11 @@ try {
   await page.waitForTimeout(500)
   check("hidden, its button says it waits for the person", (await status.innerText()).includes("Waiting for you"), await status.innerText())
   await shot(page, "hidden-waiting")
+  await status.click()
+  await page.locator(".orb-talk").getByRole("button", { name: "Yes", exact: true }).click()
+  await page.getByRole("button", { name: "Hide the conversation" }).click()
+  await page.waitForTimeout(800)
+  check("approved, the command runs on in the next run, and the button names it", (await status.innerText()).includes("Running git init rec-approve"), await status.innerText())
   await status.click()
 
   const kept = await box(".orb-talk")
