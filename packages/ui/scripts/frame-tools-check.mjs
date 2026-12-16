@@ -125,6 +125,45 @@ try {
     snap = await hostCall("browser_snapshot")
     await outer.waitForTimeout(100)
   }
+  // A screenshot has each framed page drawn in its place, as Playwright's, which is of the browser's own pixels.
+  const drawn = (args, at) =>
+    outer.evaluate(
+      async ([args, at]) => {
+        const parts = await window.pageTools.browser_take_screenshot.execute(args, {})
+        if (!Array.isArray(parts)) return parts
+        const img = new Image()
+        img.src = `data:${parts[1].source.mimeType};base64,${parts[1].source.value}`
+        await img.decode()
+        const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight })
+        const g = c.getContext("2d")
+        g.drawImage(img, 0, 0)
+        const r = at === "iframe" ? document.querySelector("iframe").getBoundingClientRect() : { x: 0, y: 0, right: c.width, bottom: c.height }
+        const pixel = (x, y) => [...g.getImageData(x, y, 1, 1).data].join(",")
+        return { text: parts.filter((p) => p.type === "text").map((p) => p.text), corner: pixel(r.right - 20, r.bottom - 20), start: pixel(r.x + 5, r.y + 5) }
+      },
+      [args, at]
+    )
+  const [corner, start] = ["0,128,0,255", "250,240,200,255"]
+  const whole = await drawn({}, "iframe")
+  check("a screenshot of the page has the framed page drawn in it", whole.corner === corner && whole.start === start, whole)
+  const iframeRef = /- iframe \[ref=(e\d+)\]/.exec(snap)?.[1]
+  const alone = await drawn({ element: "the frame", target: iframeRef })
+  check("and one of its iframe is the framed page", alone.corner === corner && alone.start === start, alone)
+  const heading = /heading "Frame 1"[^\n]*\[ref=(f\d+e\d+)\]/.exec(snap)?.[1]
+  const onPage = await drawn({ element: "the heading", target: heading })
+  check("an element with no background of its own is drawn on what is behind it", onPage.start === start, onPage)
+  await outer.evaluate(() => {
+    const other = document.createElement("iframe")
+    other.id = "other"
+    other.sandbox = ""
+    other.srcdoc = "<p>no tools here</p>"
+    document.body.append(other)
+    return new Promise((ok) => (other.onload = ok))
+  })
+  const partial = await drawn({}, "iframe")
+  check("a framed page that offers no tools is said to be missing, not left as if it were empty", partial.text?.some((t) => /1 framed page .*not drawn/.test(t)) && !whole.text?.some((t) => /not drawn/.test(t)), partial.text)
+  await outer.evaluate(() => document.getElementById("other").remove())
+
   const shoot = (args) =>
     outer.evaluate(
       (args) =>
