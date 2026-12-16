@@ -73,14 +73,11 @@ async function act(tool: string, args: { target: string }, action: (el: Element)
   return pageState()
 }
 
-// How long a frame may take to draw itself before the page's screenshot goes without it: less in a framed page, whose own
-// picture its page waits for.
-const FRAME_SCREENSHOT_MS = window.parent === window ? 10_000 : 5_000
-
-/** A framed page that offers the page tools, as it draws itself, at its iframe's size; undefined when it can't be drawn.
- *  Its answer is the frame's to make: drawn here as an image, whatever it is, it is that picture or none. */
+/** A framed page that offers the page tools, as it draws itself, at its iframe's size; undefined when it can't be drawn
+ *  (the call to it has its own time limit). Its answer is the frame's to make: drawn here as an image, whatever it is, it
+ *  is that picture or none. */
 async function pictureOf(iframe: HTMLIFrameElement, scale: number) {
-  const draw = async () => {
+  try {
     const r = await frameIn(iframe)?.call("browser_take_screenshot", { scale: scale === 1 ? "css" : "device" })
     const image = !r?.isError && r?.content?.find((b) => b.type === "image" && b.data)
     if (!image) return undefined
@@ -89,8 +86,9 @@ async function pictureOf(iframe: HTMLIFrameElement, scale: number) {
     const canvas = Object.assign(document.createElement("canvas"), { width: iframe.clientWidth * scale, height: iframe.clientHeight * scale })
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height)
     return canvas
+  } catch {
+    return undefined
   }
-  return Promise.race([draw(), new Promise<undefined>((done) => setTimeout(done, FRAME_SCREENSHOT_MS))]).catch(() => undefined)
 }
 
 // Whether the page can read a framed page, which is then drawn from its document.
