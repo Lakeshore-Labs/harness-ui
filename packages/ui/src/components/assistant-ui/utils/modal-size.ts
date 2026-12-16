@@ -12,13 +12,17 @@ export type ModalView = "thread" | "list";
 
 type ModalSize = { readonly width: number; readonly height: number };
 
+// Edited: which way a panel grows, 1 left and up, -1 right and down: the modal's is its top inline-start corner; a host
+// whose panel opens another way (the orb's) says which.
+export type Grows = { readonly x: 1 | -1; readonly y: 1 | -1 };
+
 type ResizeDrag = {
   readonly pointerId: number;
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  readonly direction: 1 | -1;
+  readonly grows: Grows;
   last: ModalSize | null;
 };
 
@@ -28,42 +32,42 @@ const MIN_SIZE: ModalSize = { width: 320, height: 400 };
 const VIEWPORT_INSET: ModalSize = { width: 32, height: 96 };
 const RESIZE_STEP = 16;
 
-const clampSize = ({ width, height }: ModalSize): ModalSize => ({
+const clampSize = ({ width, height }: ModalSize, min: ModalSize): ModalSize => ({
   width: Math.round(
     Math.max(
-      MIN_SIZE.width,
+      min.width,
       Math.min(width, window.innerWidth - VIEWPORT_INSET.width),
     ),
   ),
   height: Math.round(
     Math.max(
-      MIN_SIZE.height,
+      min.height,
       Math.min(height, window.innerHeight - VIEWPORT_INSET.height),
     ),
   ),
 });
 
-const readStoredSize = (): ModalSize | null => {
+const readStoredSize = (key: string, min: ModalSize): ModalSize | null => {
   if (typeof window === "undefined") return null;
   try {
     const stored: unknown = JSON.parse(
-      window.localStorage.getItem(SIZE_STORAGE_KEY) ?? "null",
+      window.localStorage.getItem(key) ?? "null",
     );
     if (typeof stored !== "object" || stored === null) return null;
     const { width, height } = stored as Record<string, unknown>;
     if (typeof width !== "number" || typeof height !== "number") return null;
-    return clampSize({ width, height });
+    return clampSize({ width, height }, min);
   } catch {
     return null;
   }
 };
 
-const storeSize = (size: ModalSize | null) => {
+const storeSize = (key: string, size: ModalSize | null) => {
   try {
     if (size) {
-      window.localStorage.setItem(SIZE_STORAGE_KEY, JSON.stringify(size));
+      window.localStorage.setItem(key, JSON.stringify(size));
     } else {
-      window.localStorage.removeItem(SIZE_STORAGE_KEY);
+      window.localStorage.removeItem(key);
     }
   } catch {
     // Without storage the size lasts until the page reloads.
@@ -73,13 +77,23 @@ const storeSize = (size: ModalSize | null) => {
 const isRtl = (element: Element) =>
   getComputedStyle(element).direction === "rtl";
 
-export const useModalSize = (contentRef: RefObject<HTMLDivElement | null>) => {
-  const [size, setSize] = useState(readStoredSize);
+// Edited: where the size is kept, the least size and the way it grows are options, for a panel that isn't the modal.
+export const useModalSize = (
+  contentRef: RefObject<HTMLElement | null>,
+  {
+    storageKey = SIZE_STORAGE_KEY,
+    min = MIN_SIZE,
+    grows,
+  }: { storageKey?: string; min?: ModalSize; grows?: Grows } = {},
+) => {
+  const [size, setSize] = useState(() => readStoredSize(storageKey, min));
+  const growsFrom = (content: Element): Grows =>
+    grows ?? { x: isRtl(content) ? -1 : 1, y: 1 };
   const dragRef = useRef<ResizeDrag | null>(null);
 
   const commitSize = (next: ModalSize | null) => {
     setSize(next);
-    storeSize(next);
+    storeSize(storageKey, next);
   };
 
   const sizeFromPointer = (
@@ -87,9 +101,9 @@ export const useModalSize = (contentRef: RefObject<HTMLDivElement | null>) => {
     event: PointerEvent<HTMLElement>,
   ) =>
     clampSize({
-      width: drag.width - (event.clientX - drag.x) * drag.direction,
-      height: drag.height - (event.clientY - drag.y),
-    });
+      width: drag.width - (event.clientX - drag.x) * drag.grows.x,
+      height: drag.height - (event.clientY - drag.y) * drag.grows.y,
+    }, min);
 
   const takeDrag = (event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
@@ -117,7 +131,7 @@ export const useModalSize = (contentRef: RefObject<HTMLDivElement | null>) => {
           y: event.clientY,
           width: rect.width,
           height: rect.height,
-          direction: isRtl(content) ? -1 : 1,
+          grows: growsFrom(content),
           last: null,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -151,12 +165,12 @@ export const useModalSize = (contentRef: RefObject<HTMLDivElement | null>) => {
           return;
         }
         const step = event.shiftKey ? RESIZE_STEP * 4 : RESIZE_STEP;
-        const rtl = isRtl(content);
+        const { x, y } = growsFrom(content);
         const changes: Record<string, readonly [number, number]> = {
-          ArrowUp: [0, step],
-          ArrowDown: [0, -step],
-          [rtl ? "ArrowRight" : "ArrowLeft"]: [step, 0],
-          [rtl ? "ArrowLeft" : "ArrowRight"]: [-step, 0],
+          ArrowUp: [0, step * y],
+          ArrowDown: [0, -step * y],
+          ArrowLeft: [step * x, 0],
+          ArrowRight: [-step * x, 0],
         };
         const change = changes[event.key];
         if (!change) return;
@@ -166,7 +180,7 @@ export const useModalSize = (contentRef: RefObject<HTMLDivElement | null>) => {
           clampSize({
             width: rect.width + change[0],
             height: rect.height + change[1],
-          }),
+          }, min),
         );
       },
     },

@@ -257,6 +257,21 @@ export function didOf(calls: Pick<Part, "providerMetadata" | "isError" | "result
   return { phrases, failed, failedCommands }
 }
 
+// What a running call is doing, as its line says it.
+const runningTitle = (said: string, shell: boolean) => (shell ? `Running ${said}` : said)
+
+/** The title of the call the thread runs now, as its line shows it (ToolLine); none between calls. For a host that
+ *  shows the turn while its conversation is hidden (the orb). */
+export function useRunningCall() {
+  const call = useAuiState((s) =>
+    s.thread.isRunning ? s.thread.messages.at(-1)?.content.findLast((p) => p.type === "tool-call" && p.result === undefined) : undefined,
+  ) as Part | undefined
+  const acp = useToolActivity(call?.toolCallId ?? "")
+  const terminal = useTerminal(call?.toolCallId ?? "")
+  if (!call) return undefined
+  return runningTitle(lineOf(acp?.title || terminal?.title || call.toolName), (acp?.kind ?? (terminal ? "execute" : undefined)) === "execute")
+}
+
 export function ToolLine(part: Part) {
   const [open, setOpen] = useState<boolean>()
   const activity = useToolActivity(part.toolCallId)
@@ -283,9 +298,7 @@ export function ToolLine(part: Part) {
       ? `Denied ${said}`
       : `Denied: ${said}`
     : running
-      ? shell
-        ? `Running ${said}`
-        : said
+      ? runningTitle(said, shell)
       : failed
         ? shell
           ? `Failed to run ${said}`

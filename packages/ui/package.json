@@ -75,6 +75,7 @@
     "./lib/as-child": "./src/lib/as-child.tsx",
     "./lib/highlighter": "./src/lib/highlighter.tsx",
     "./lib/*": "./src/lib/*.ts",
+    "./components/assistant-ui/utils/modal-size": "./src/components/assistant-ui/utils/modal-size.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./page/tools": "./src/page/tools.tsx",
