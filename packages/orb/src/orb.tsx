@@ -16,8 +16,10 @@ import {
   ComposerPrimitive,
   ThreadListPrimitive,
   ThreadPrimitive,
+  useAuiEvent,
   useAuiState,
 } from "@assistant-ui/react"
+import { useInterrupts } from "@harness-ui/react"
 import {
   agentComponents,
   ComposerSend,
@@ -31,6 +33,8 @@ import {
 } from "@harness-ui/ui"
 import { ComposerAttachments } from "@harness-ui/ui/components/assistant-ui/elements/attachment.aui"
 import { ComposerQuotePreview } from "@harness-ui/ui/components/assistant-ui/elements/quote.aui"
+import { useModalSize } from "@harness-ui/ui/components/assistant-ui/utils/modal-size"
+import { useRunningCall } from "@harness-ui/ui/components/tool"
 import { getVoiceSession, useVoiceCall, type VoiceSessionConfig } from "@harness-ui/voice"
 import { animate, stagger } from "motion"
 import { motion, useDragControls } from "motion/react"
@@ -52,6 +56,7 @@ import {
 } from "./orb-forms"
 import { captionOf, shortPlainAnswer } from "./caption"
 import { OrbAppWindow } from "./orb-app-window"
+import { OrbChats } from "./orb-chats"
 import { Shield } from "./orb-shield"
 import { OrbMenu, type MenuOptions } from "./orb-menu"
 import { Starters } from "./orb-starters"
@@ -59,13 +64,9 @@ import { Starters } from "./orb-starters"
 /** The chat's voice call, as this orb has it (useVoiceCall): the page's one call, if it is this chat's. */
 export type OrbCall = ReturnType<typeof useVoiceCall>
 
-/** What the agent is doing. An approval or a question holds the turn: the last message requires an action. In a
- * call, the orb speaks as the voice does and listens while the person may talk. */
-function useOrbState(call: OrbCall): State {
+/** What the agent is doing. In a call, the orb speaks as the voice does and listens while the person may talk. */
+function useOrbState(call: OrbCall, waiting: boolean): State {
   const running = useAuiState((s) => s.thread.isRunning)
-  const waiting = useAuiState(
-    (s) => s.thread.messages.at(-1)?.status?.type === "requires-action"
-  )
   const typing = useAuiState((s) => s.composer.text.trim().length > 0)
   if (waiting) return "attention"
   if (call.state === "speaking") return "speaking"
@@ -121,7 +122,8 @@ export type OrbProps = {
   form?: ComponentType<FormProps>
   /** Rests in a corner of its box, to be dragged, instead of at its centre. */
   docked?: boolean
-  /** Where the docked orb's corner is kept, in localStorage, once it is dragged to another. */
+  /** Where the docked orb's corner is kept, in localStorage, once it is dragged to another; its conversation's size,
+   *  once it is resized, is kept at the same key with "-size". */
   spotKey?: string
   /** The corner the docked orb rests in until it is dragged to another; bottom-right when none. */
   defaultCorner?: Corner
@@ -146,6 +148,8 @@ export function Orb({ components, ...props }: OrbProps) {
   )
 }
 
+// The docked conversation's least size.
+const MIN_TALK = { width: 320, height: 220 }
 const noCredentials = async () => ({})
 
 function OrbChat({
@@ -168,7 +172,11 @@ function OrbChat({
   const appInWindow = Boolean(useMcpAppPane())
   const call = useVoiceCall(voice?.credentials ?? noCredentials)
   const running = useAuiState((s) => s.thread.isRunning)
-  const state = useOrbState(call)
+  // An approval or a question holds the turn: an interrupt is open. Not the last message's requires-action, which a run
+  // that ends on the page's own tools has too, while the page runs them.
+  const waiting = useInterrupts().length > 0
+  const state = useOrbState(call, waiting)
+  const step = useRunningCall()
   const empty = useAuiState((s) => s.thread.messages.length === 0)
   // The conversation shows while there is one, unless it is hidden; a new message shows it again. Hiding is kept as the
   // last message's id it was done at, so it lapses with the next message, in this thread or another.
@@ -178,9 +186,18 @@ function OrbChat({
   // A short answer rises as a caption instead; "Show conversation" opens the whole conversation, until the next message.
   const [expandedAt, setExpandedAt] = useState<string>(),
     expanded = !!last && expandedAt === last
+  // The chats, over the conversation or in its place. One gone back to shows whole, not its last answer as a caption,
+  // until its next run.
+  const hasChats = useAuiState((s) => s.threads.threadIds.length > 0)
+  const [listing, setListing] = useState(false)
+  const [reopened, setReopened] = useState(false)
+  useAuiEvent("thread.runStart", () => {
+    setListing(false)
+    setReopened(false)
+  })
   const answer = useAnswer()
   const caption =
-    !!answer && (captions === true ? shortPlainAnswer(answer) : captions !== false && captions(answer)) && !error && !expanded && !folded
+    !waiting && !reopened && !listing && !!answer && (captions === true ? shortPlainAnswer(answer) : captions !== false && captions(answer)) && !error && !expanded && !folded
   // Docked, the orb is dragged by the orb itself (motion's drag, from its handle only, so a click and a double-click
   // stay the orb's) and, dropped, snaps to the nearest corner of its box, sliding there (motion's layout animation).
   const layer = useRef<HTMLDivElement>(null)
@@ -208,6 +225,7 @@ function OrbChat({
   const {
     refs: { setReference, setFloating },
     floatingStyles,
+    placement: placed,
     update,
   } = useFloating({
     strategy: "fixed",
@@ -227,6 +245,17 @@ function OrbChat({
       }),
     ],
   })
+  // Docked, the conversation is sized from its corner away from the orb, the way it was placed, by the modal's own
+  // resize; its size is capped to the room there is (orb.css's --avail-w, --avail-h).
+  const talk = useRef<HTMLElement>(null)
+  const [side, align] = placed.split("-")
+  const beside = side === "left" || side === "right"
+  const grows = {
+    x: side === "left" || (!beside && align !== "start") ? 1 : -1,
+    y: side === "top" || (beside && align === "end") ? 1 : -1,
+  } as const
+  const { size: sized, reset, handleProps } = useModalSize(talk, { storageKey: `${spotKey}-size`, min: MIN_TALK, grows })
+  const collapsed = folded || caption
   const onCall = call.status === "connecting" || call.status === "connected"
   const toggleCall = voice && (() => (onCall ? call.end() : call.start()))
   const stopSpeaking = () => getVoiceSession()?.stopSpeaking?.()
@@ -259,39 +288,78 @@ function OrbChat({
         ) : null}
         {/* Folded or under a caption, the conversation is collapsed, not removed: an MCP app open in its window is
             drawn from its answer (mcp-apps.tsx), so the answer stays. */}
-        {!empty ? (
+        {!empty || listing ? (
           <section
+            ref={talk}
             className="orb-talk"
-            aria-label="Conversation"
-            data-collapsed={folded || caption || undefined}
-            inert={(folded || caption) && !appInWindow}
+            aria-label={listing ? "Chats" : "Conversation"}
+            data-collapsed={collapsed || undefined}
+            data-listing={listing || undefined}
+            inert={collapsed && !appInWindow}
+            style={
+              docked && sized && !collapsed
+                ? { width: `min(${sized.width}px, var(--avail-w, 90vw))`, height: `min(${sized.height}px, var(--avail-h, 70dvh))`, maxHeight: "none" }
+                : undefined
+            }
           >
-            {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
-            <header className="orb-talk-head" inert={folded || caption}>
-              <ThreadListPrimitive.New disabled={running}>
-                New conversation
-              </ThreadListPrimitive.New>
+            {docked && !collapsed ? (
               <button
                 type="button"
-                onClick={() => setFoldedAt(last)}
-                aria-label="Hide the conversation"
+                className="orb-talk-grip"
+                data-corner={`${grows.y === 1 ? "t" : "b"}${grows.x === 1 ? "l" : "r"}`}
+                aria-label="Resize the conversation (arrow keys)"
+                title="Drag to resize, double-click for the usual size"
+                {...handleProps}
+                onDoubleClick={reset}
+              />
+            ) : null}
+            {/* Collapsed, its own parts take no focus; not the scroll area, whose app layer holds an app in its window. */}
+            <header className="orb-talk-head" inert={collapsed}>
+              <ThreadListPrimitive.New disabled={running} onClick={() => setListing(false)}>
+                New conversation
+              </ThreadListPrimitive.New>
+              {hasChats ? (
+                <button type="button" aria-pressed={listing} onClick={() => setListing(!listing)}>
+                  Chats
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setListing(false)
+                  setFoldedAt(last)
+                }}
+                aria-label={empty ? "Hide the chats" : "Hide the conversation"}
               >
                 Hide
               </button>
             </header>
-            {/* The thread's scroll area, where its MCP apps are placed (mcp-apps.tsx finds it by its data-slot). */}
-            <ThreadPrimitive.Viewport
-              className="orb-scroll"
-              data-slot="aui_thread-viewport"
-              turnAnchor="bottom"
-            >
-              <div className="orb-messages" inert={folded || caption}>
-                <ThreadLoadEarlier />
-                <ThreadPrimitive.Messages>
-                  {() => <ThreadMessage />}
-                </ThreadPrimitive.Messages>
-              </div>
-            </ThreadPrimitive.Viewport>
+            <div className="orb-body">
+              {/* The thread's scroll area, where its MCP apps are placed (mcp-apps.tsx finds it by its data-slot). */}
+              {!empty ? (
+                <ThreadPrimitive.Viewport
+                  className="orb-scroll"
+                  data-slot="aui_thread-viewport"
+                  turnAnchor="bottom"
+                >
+                  <div className="orb-messages" inert={collapsed || listing}>
+                    <ThreadLoadEarlier />
+                    <ThreadPrimitive.Messages>
+                      {() => <ThreadMessage />}
+                    </ThreadPrimitive.Messages>
+                  </div>
+                </ThreadPrimitive.Viewport>
+              ) : null}
+              {listing ? (
+                <OrbChats
+                  onPick={() => {
+                    setListing(false)
+                    setReopened(true)
+                    setFoldedAt(undefined)
+                  }}
+                />
+              ) : null}
+            </div>
           </section>
         ) : null}
         {empty && !docked ? (
@@ -305,12 +373,28 @@ function OrbChat({
           </div>
         ) : null}
         {folded && !empty ? (
+          // Hidden, it still says what the agent does, and that it waits for the person.
           <button
             type="button"
             className="orb-unfold"
+            data-waiting={waiting || undefined}
             onClick={() => setFoldedAt(undefined)}
           >
-            Show conversation
+            {waiting || running ? (
+              <span className="orb-unfold-status">
+                {waiting ? "Waiting for you" : (step ?? "Working…")}
+              </span>
+            ) : null}
+            <span>Show conversation</span>
+          </button>
+        ) : null}
+        {/* Said aloud too, beside the button: a button's own content is no live region. */}
+        <span className="sr-only" role="status">
+          {folded && waiting ? "Waiting for you" : ""}
+        </span>
+        {empty && hasChats && !listing ? (
+          <button type="button" className="orb-unfold" onClick={() => setListing(true)}>
+            Chats
           </button>
         ) : null}
       </div>

@@ -12,7 +12,7 @@ pnpm --filter web dev                                 # the UI with hot reload; 
 
 Open the address Vite prints: the full-page chat. `?layout=sidebar`, `?layout=modal` and `?layout=orb` show
 the same chat as a sidebar, as a modal and as the orb (`@harness-ui/orb`) in a page of your own. `?layout=orbs`
-shows two chats on the page, each its own `AgentProvider` and its own orb, stacked in their corner (`OrbLayer`);
+shows two chats on the page, each its own `AgentProvider` and its own orb, in its own corner;
 `?url2=` points the second at another harness.
 
 ```sh

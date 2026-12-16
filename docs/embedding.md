@@ -205,3 +205,7 @@ The host decides its shape (`form`: `Glass`, the default, `Swarm`, `Ripple`, `Ri
 or any component taking `FormProps`), whether it is `docked` in a corner, where its menu is drawn (`container`), what
 the menu offers (`options`, else the agent's own; `children` for the host's own rows), the call (`voice`, else none),
 and the apps offered before a conversation (`apps`).
+
+Docked, the conversation is resized from its corner away from the orb, by dragging or with the arrow keys; its size is
+kept in the browser, and a double-click goes back to the usual one. "Chats" lists the person's conversations. Hidden, the
+conversation's button says what the agent is doing, or that it waits for the person.
