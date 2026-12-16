@@ -23,6 +23,7 @@ const frames = new Map<number, { iframe: HTMLIFrameElement; bridge: AppBridge }>
 const sandboxed = new URLSearchParams(location.search).has("sandboxed")
 for (const n of sandboxed ? [1] : [1, 2, 3]) {
   const iframe = document.createElement("iframe")
+  if (n === 3) iframe.sandbox.add("allow-scripts") // the hostile one, of no origin: the page can't read it
   document.body.append(iframe)
   const bridge = new AppBridge(null, { name: "host", version: "0" }, {})
   await bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!))

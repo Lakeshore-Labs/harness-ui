@@ -26,7 +26,8 @@ export const isPrivate = (element: Element) => !!closestCrossShadow(element, PRI
 /** A field whose value is a secret, by HTML's own markers: a password input, or an autocomplete
  *  token for credentials, one-time codes or payment cards (WHATWG HTML, "Autofill"). */
 export function secret(element: Element) {
-  if (element instanceof HTMLInputElement && element.type === "password") return true
+  // By its name: an element of a frame of the page's origin is no HTMLInputElement of this page's.
+  if (element.localName === "input" && (element as HTMLInputElement).type === "password") return true
   const tokens = (element.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/)
   return tokens.some((t) => t === "current-password" || t === "new-password" || t === "one-time-code" || t.startsWith("cc-"))
 }

@@ -83,6 +83,15 @@ try {
   const [label, image] = Array.isArray(shot.result) ? shot.result : []
   check("browser_take_screenshot by a frame's ref is drawn by the frame", /Screenshot of/.test(label?.text ?? "") && image?.type === "image" && image.source?.value?.length > 100, shot.result?.[0] ?? shot)
 
+  const hostShot = await call("browser_take_screenshot")
+  const hostile = [...snap.matchAll(/- iframe \[ref=(e\d+)\]/g)].at(-1)?.[1]
+  const hostileShot = await call("browser_take_screenshot", { target: hostile })
+  check(
+    "a frame that answers no picture is said to be missing, and is an error as the target",
+    /1 framed page .*not drawn/.test(hostShot.result?.at(-1)?.text ?? "") && /^Error: .*can't be drawn/.test(hostileShot.result ?? ""),
+    { host: hostShot.result?.filter?.((p) => p.type === "text") ?? hostShot, hostile: hostileShot.error ?? hostileShot.result }
+  )
+
   // A name that looks like a ref stays as it is; only the element's own ref is the frame's.
   check("a name that looks like a ref is not renamed", /button "Looks like \[ref=e1\]" \[ref=f\d+e\d+\]/.test(snap), snap.match(/.*Looks like.*/g))
 
@@ -163,6 +172,38 @@ try {
   const partial = await drawn({}, "iframe")
   check("a framed page that offers no tools is said to be missing, not left as if it were empty", partial.text?.some((t) => /1 framed page .*not drawn/.test(t)) && !whole.text?.some((t) => /not drawn/.test(t)), partial.text)
   await outer.evaluate(() => document.getElementById("other").remove())
+
+  // What the page can read it draws itself: a frame of its own origin, but for the frame's private parts and the
+  // framed pages in it that can't be read; and an element where it is, not moved by its own transform.
+  await outer.evaluate(() => {
+    const own = document.createElement("iframe")
+    own.id = "own"
+    own.style.cssText = "width:200px;height:100px;border:0"
+    own.srcdoc = `<body style="margin:0;height:100px;background:rgb(0,0,255)"><div data-harness-ui-private style="position:fixed;right:0;bottom:0;width:60px;height:60px;background:rgb(255,0,0)"></div>`
+    const moved = document.createElement("button")
+    moved.id = "moved"
+    moved.textContent = "Moved"
+    moved.style.cssText = "display:block;border:0;width:200px;height:100px;transform:translate(60px,40px);background:linear-gradient(rgb(0,128,0),rgb(0,128,0)) bottom right / 40px 40px no-repeat rgb(250,240,200)"
+    document.body.prepend(own, moved)
+    return new Promise((ok) => (own.onload = ok))
+  })
+  const again = await hostCall("browser_snapshot")
+  const movedRef = /button "Moved" \[ref=(e\d+)\]/.exec(again)?.[1]
+  const moved = await drawn({ element: "the moved one", target: movedRef })
+  check("an element moved by a transform is drawn whole, in its place", moved.corner === corner && moved.start === start, moved)
+  const ownRef = await outer.evaluate((yaml) => /- iframe \[ref=(e\d+)\]/.exec(yaml)?.[1], again) // the first
+  const ownShot = await drawn({ element: "the page's own frame", target: ownRef })
+  check("a frame of the page's origin is drawn, without its private parts", ownShot.start === "0,0,255,255" && ownShot.corner === "0,0,255,255", ownShot)
+  await outer.evaluate(() => {
+    const inner = document.createElement("iframe")
+    inner.sandbox = ""
+    inner.srcdoc = "<p>no tools here</p>"
+    document.getElementById("own").contentDocument.body.append(inner)
+    return new Promise((ok) => (inner.onload = ok))
+  })
+  const nested = await drawn({})
+  check("a framed page in it that can't be read is said to be missing", nested.text?.some((t) => /1 framed page .*not drawn/.test(t)), nested.text)
+  await outer.evaluate(() => (document.getElementById("own").remove(), document.getElementById("moved").remove()))
 
   const shoot = (args) =>
     outer.evaluate(
