@@ -89,14 +89,17 @@ try {
   await allow.click()
   // The command's Tool line (tool.tsx) runs: "Running …", shimmering.
   await page.locator('[data-slot="trace-line"][data-status="running"]').filter({ hasText: /^Running / }).first().waitFor({ timeout: 15000 })
-  // One call, one place: the running line is open onto what the command prints, with no terminal block of its own.
+  // One call, one place: the running line, closed, opens onto what the command prints, with no terminal block of its own.
+  const running = page.locator('[data-slot="trace-line"][data-status="running"]').filter({ hasText: /^Running / }).first()
+  check("while it runs, the command is one closed line", !(await page.getByText(/line 1/).first().isVisible().catch(() => false)), await running.textContent())
+  await running.click()
   await page.getByText(/line 1/).first().waitFor({ timeout: 15000 }).catch(() => {})
   const live = await page.evaluate(() => {
     const line = [...document.querySelectorAll('[data-slot="trace-line"]')].find((el) => /^Running /.test(el.textContent ?? ""))
     const panel = line?.closest('[data-slot="trace-collapsible"]')?.querySelector('[data-slot="trace-collapsible-content"]')
     return { open: panel?.textContent ?? null, blocks: document.querySelectorAll('[data-slot="code-block"]').length - (panel?.querySelectorAll('[data-slot="code-block"]').length ?? 0) }
   })
-  check("while it runs, the command's line is open onto what it prints, and nothing else shows it", /line 1/.test(live.open ?? "") && live.blocks === 0, live)
+  check("clicked, it opens onto what the command prints, and nothing else shows it", /line 1/.test(live.open ?? "") && live.blocks === 0, live)
   await page.getByRole("button", { name: /^(Stop|Cancel)/ }).first().click()
   await page.waitForTimeout(1500) // the rest of the run, which the page ignores
   const lines = await page.locator('[data-slot="trace-line"]').evaluateAll((els) => els.map((el) => ({ status: el.dataset.status, text: el.textContent })))

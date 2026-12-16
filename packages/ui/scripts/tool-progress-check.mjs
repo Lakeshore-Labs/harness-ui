@@ -1,7 +1,7 @@
 // In a real browser, the demo app replays the bridge's golden output for pi-05-files (Pi Durable ran
 // `cat notes/pi-check.txt`, ACP title that command): a stub server sends the run's events, holding the stream just before the
 // call's result (what it printed so far has come) until the page has looked. While the call has no
-// result its Running line is open onto that content, from the activity; once the result comes it folds to Ran.
+// result its Running line is closed, and opens onto that content, from the activity; once the result comes it says Ran.
 // Usage: node packages/ui/scripts/tool-progress-check.mjs [path to playwright-core]
 import { spawn } from "node:child_process"
 import { createServer } from "node:http"
@@ -77,8 +77,12 @@ try {
   await composer.press("Enter")
   await page.locator('[data-slot="trace-line"]').filter({ hasText: /^(Running|Ran) cat notes\/pi-check\.txt$/ }).first().waitFor({ timeout: 15000 })
   await page.waitForTimeout(500)
+  const closed = await line(page)
+  check("while it runs, the call is one closed line", /^Running /.test(closed.title ?? "") && closed.status === "running" && closed.open === null, closed)
+  await page.locator('[data-slot="trace-line"]').filter({ hasText: /^Running cat notes/ }).first().click()
+  await page.waitForTimeout(400)
   const live = await line(page)
-  check("while it runs, the call's line is open onto what it printed so far (its acp:tool activity)", /^Running /.test(live.title ?? "") && live.status === "running" && /one\s*three/.test(live.open ?? ""), live)
+  check("clicked, it opens onto what it printed so far (its acp:tool activity)", /^Running /.test(live.title ?? "") && live.status === "running" && /one\s*three/.test(live.open ?? ""), live)
   release()
   await page.waitForFunction(() => !document.querySelector('[aria-label="Stop generating"]'), null, { timeout: 15000 })
   await page.waitForTimeout(300)

@@ -278,9 +278,13 @@ try {
           await shot("running")
           const live = await row(page, "Running ")
           check(`[${tag}] running, the line is one line and says the command's first line`, live?.oneLine && live.text === `Running ${shown(s.command)}` && !live.overflows, live && { text: live.text, height: live.height, overflows: live.overflows })
-          check(`[${tag}] running, its open panel shows the whole command, line breaks kept`, live?.open && live.blocks.includes(s.command), live?.blocks)
+          check(`[${tag}] running, it is folded`, live?.open === false, live?.open)
+          await openRow(page, "Running ")
+          const liveOpen = await row(page, "Running ")
+          check(`[${tag}] running, opened, its panel shows the whole command, line breaks kept`, liveOpen?.open && liveOpen.blocks.includes(s.command), liveOpen?.blocks)
           const liveOverflow = await overflow(page)
-          check(`[${tag}] running, nothing is drawn past the thread`, liveOverflow.ok, liveOverflow)
+          check(`[${tag}] running, opened, nothing is drawn past the thread`, liveOverflow.ok, liveOverflow)
+          await page.locator('[data-slot="trace-line"]').filter({ hasText: /^Running / }).first().click() // folded again, as its end is checked
 
           release()
           await page.waitForFunction(() => !document.querySelector('[aria-label="Stop generating"]'), null, { timeout: 15000 })

@@ -227,9 +227,8 @@ function output(part: Part, acp: Acp | undefined, terminal: Terminal | undefined
 }
 
 // One call is one line through its life, as the Approval and States demos show it: Running, then Ran (or Failed, or
-// Denied). While a command runs its line is open onto what it prints, as the Terminal demo streams output under its
-// line; any other running call is the Tool demo's shimmering line, its content so far a click away (Claude sends a
-// call's description as content while it waits). It folds when the call ends; the reader's own open or close wins.
+// Denied). Running, it is the Tool demo's shimmering line, what it printed so far a click away: opened by itself while
+// a command ran, as the Terminal demo has it, the thread jumped as each one opened and folded. Only the reader opens it.
 // A call's ACP kind, from its result's ACP view; other when ACP gives none, as Zed's ToolKind default.
 export const kindOf = (part: Pick<Part, "providerMetadata">): keyof typeof KIND_ICONS => acpOf(part)?.kind ?? "other"
 
@@ -333,7 +332,7 @@ export function ToolLine(part: Part) {
   )
   if (!returned) return line
   return (
-    <TraceCollapsible onOpenChange={setOpen} open={open ?? (running && shell)}>
+    <TraceCollapsible onOpenChange={setOpen} open={open ?? false}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>{returned}</TraceCollapsibleContent>
     </TraceCollapsible>
