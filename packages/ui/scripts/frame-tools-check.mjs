@@ -148,7 +148,7 @@ try {
         g.drawImage(img, 0, 0)
         const r = at === "iframe" ? document.querySelector("iframe").getBoundingClientRect() : { x: 0, y: 0, right: c.width, bottom: c.height }
         const pixel = (x, y) => [...g.getImageData(x, y, 1, 1).data].join(",")
-        return { text: parts.filter((p) => p.type === "text").map((p) => p.text), corner: pixel(r.right - 20, r.bottom - 20), start: pixel(r.x + 5, r.y + 5) }
+        return { text: parts.filter((p) => p.type === "text").map((p) => p.text), corner: pixel(r.right - 20, r.bottom - 20), start: pixel(r.x + 5, r.y + 5), size: `${c.width}x${c.height}` }
       },
       [args, at]
     )
@@ -191,6 +191,9 @@ try {
   const movedRef = /button "Moved" \[ref=(e\d+)\]/.exec(again)?.[1]
   const moved = await drawn({ element: "the moved one", target: movedRef })
   check("an element moved by a transform is drawn whole, in its place", moved.corner === corner && moved.start === start, moved)
+  await outer.evaluate(() => (document.getElementById("moved").style.transform = "rotate(30deg) scale(0.5)"))
+  const turned = await drawn({ element: "the turned one", target: movedRef })
+  check("one shrunk and turned is drawn whole, as it is laid out", turned.corner === corner && turned.start === start && turned.size === "200x100", turned)
   const ownRef = await outer.evaluate((yaml) => /- iframe \[ref=(e\d+)\]/.exec(yaml)?.[1], again) // the first
   const ownShot = await drawn({ element: "the page's own frame", target: ownRef })
   check("a frame of the page's origin is drawn, without its private parts", ownShot.start === "0,0,255,255" && ownShot.corner === "0,0,255,255", ownShot)
@@ -200,6 +203,13 @@ try {
     inner.srcdoc = "<p>no tools here</p>"
     document.getElementById("own").contentDocument.body.append(inner)
     return new Promise((ok) => (inner.onload = ok))
+  })
+  // Below what the top window shows of its own page, though in view in the frame that holds it.
+  await outer.evaluate(() => {
+    const { contentDocument: doc, contentWindow: win } = document.getElementById("own")
+    doc.body.style.height = "3000px"
+    Object.assign(doc.querySelector("iframe").style, { position: "absolute", top: "2500px" })
+    win.scrollTo(0, 0)
   })
   const nested = await drawn({})
   check("a framed page in it that can't be read is said to be missing", nested.text?.some((t) => /1 framed page .*not drawn/.test(t)), nested.text)

@@ -96,17 +96,20 @@ async function pictureOf(iframe: HTMLIFrameElement, scale: number) {
 // Whether the page can read a framed page, which is then drawn from its document.
 const readable = (iframe: HTMLIFrameElement) => !!iframe.contentDocument
 
-// The style that keeps an element's transform but not how far it moves it.
-function inPlace(el: Element) {
-  const { transform } = getComputedStyle(el)
-  const m = new DOMMatrix(transform === "none" ? undefined : transform)
-  m.m41 = m.m42 = m.m43 = 0
-  return { transform: m.isIdentity ? "none" : m.toString(), translate: "none" }
+// An element drawn as it is laid out, its own transform (its place, its size, its turn) left out: the picture is of its
+// layout box, which modern-screenshot takes from its place on the screen. An identity, not none, so that it still holds
+// its parts' stacking.
+function laidOut(el: Element) {
+  const style = { transform: "matrix(1, 0, 0, 1, 0, 0)", translate: "none", rotate: "none", scale: "none" }
+  const { width, height } = el.getBoundingClientRect()
+  const moved = el instanceof HTMLElement && (Math.abs(el.offsetWidth - width) > 1 || Math.abs(el.offsetHeight - height) > 1)
+  return moved ? { width: el.offsetWidth, height: el.offsetHeight, style } : { style }
 }
 
 // The browser's own background: white, or Chrome's dark one where the page's color-scheme is dark.
 function ownBackground() {
-  const scheme = getComputedStyle(document.documentElement).colorScheme
+  const set = getComputedStyle(document.documentElement).colorScheme
+  const scheme = set === "normal" ? (document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.content ?? "") : set
   return scheme.includes("dark") && (!scheme.includes("light") || matchMedia("(prefers-color-scheme: dark)").matches) ? "rgb(18, 18, 18)" : "white"
 }
 
@@ -150,7 +153,8 @@ async function screenshot(args: { element?: string; target?: string; type?: "png
   const inView = (iframe: HTMLIFrameElement) => {
     const at = iframe.getBoundingClientRect()
     if (!iframe.clientWidth || !iframe.clientHeight || !iframe.checkVisibility({ visibilityProperty: true })) return false
-    return !viewport || (at.right > 0 && at.bottom > 0 && at.left < innerWidth && at.top < innerHeight)
+    if (!viewport || iframe.ownerDocument !== document) return true // one in a frame is placed in that frame's window
+    return at.right > 0 && at.bottom > 0 && at.left < innerWidth && at.top < innerHeight
   }
   const drawing = new Map([...el.querySelectorAll("iframe")].filter((f) => !readable(f) && !isPrivate(f) && inView(f)).map((f) => [f, pictureOf(f, ratio)]))
   // modern-screenshot asks filter about a node, then clones it and what is in it, before the next one; so when it has
@@ -182,8 +186,7 @@ async function screenshot(args: { element?: string; target?: string; type?: "png
       }
     },
     ...viewport,
-    // An element is drawn at its picture's corner, wherever its transform moves it on the page.
-    ...(target && { style: inPlace(el) }),
+    ...(target && laidOut(el)),
   }
   // modern-screenshot (4.7.0) reads each element's default styles from a child frame it appends
   // (getSandBox). A sandboxed page of no origin (CSP or iframe sandbox without allow-same-origin, as
