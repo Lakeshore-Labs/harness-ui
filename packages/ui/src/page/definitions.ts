@@ -100,7 +100,7 @@ const readable = (iframe: HTMLIFrameElement) => !!iframe.contentDocument
 // layout box, which modern-screenshot takes from its place on the screen. An identity, not none, so that it still holds
 // its parts' stacking.
 function laidOut(el: Element) {
-  const style = { transform: "matrix(1, 0, 0, 1, 0, 0)", translate: "none", rotate: "none", scale: "none" }
+  const style = { transform: "matrix(1, 0, 0, 1, 0, 0)", translate: "none", rotate: "none", scale: "none", zoom: "1" }
   const { width, height } = el.getBoundingClientRect()
   const moved = el instanceof HTMLElement && (Math.abs(el.offsetWidth - width) > 1 || Math.abs(el.offsetHeight - height) > 1)
   return moved ? { width: el.offsetWidth, height: el.offsetHeight, style } : { style }

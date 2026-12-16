@@ -194,6 +194,9 @@ try {
   await outer.evaluate(() => (document.getElementById("moved").style.transform = "rotate(30deg) scale(0.5)"))
   const turned = await drawn({ element: "the turned one", target: movedRef })
   check("one shrunk and turned is drawn whole, as it is laid out", turned.corner === corner && turned.start === start && turned.size === "200x100", turned)
+  await outer.evaluate(() => Object.assign(document.getElementById("moved").style, { transform: "", zoom: "1.5" }))
+  const zoomed = await drawn({ element: "the zoomed one", target: movedRef })
+  check("and one with a zoom of its own", zoomed.corner === corner && zoomed.start === start && zoomed.size === "200x100", zoomed)
   const ownRef = await outer.evaluate((yaml) => /- iframe \[ref=(e\d+)\]/.exec(yaml)?.[1], again) // the first
   const ownShot = await drawn({ element: "the page's own frame", target: ownRef })
   check("a frame of the page's origin is drawn, without its private parts", ownShot.start === "0,0,255,255" && ownShot.corner === "0,0,255,255", ownShot)
