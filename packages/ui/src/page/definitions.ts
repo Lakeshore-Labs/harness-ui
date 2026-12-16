@@ -1,7 +1,7 @@
 // The page tools' definitions: each tool's name, Playwright MCP's title, description and parameters, and what
 // runs it in the page. Apart from tools.tsx, which draws their calls in a chat, so that a framed page that only
 // offers them (app.ts) loads no chat.
-import { createContext, domToJpeg, domToPng, domToWebp } from "modern-screenshot"
+import { createContext, domToCanvas } from "modern-screenshot"
 import { click, hover, press, select, settled, type } from "@harness-ui/ui/page/act"
 import { type CallResult, frameIn, frameOf, lineRef, resultText, withFrameRefs } from "@harness-ui/ui/page/frames"
 import { iframes, isPrivate, resolve, secret, snapshot } from "@harness-ui/ui/page/snapshot"
@@ -73,10 +73,66 @@ async function act(tool: string, args: { target: string }, action: (el: Element)
   return pageState()
 }
 
+/** A framed page that offers the page tools, as it draws itself, at its iframe's size; undefined when it can't be drawn
+ *  (the call to it has its own time limit). Its answer is the frame's to make: drawn here as an image, whatever it is, it
+ *  is that picture or none. */
+async function pictureOf(iframe: HTMLIFrameElement, scale: number) {
+  try {
+    const r = await frameIn(iframe)?.call("browser_take_screenshot", { scale: scale === 1 ? "css" : "device" })
+    const image = !r?.isError && r?.content?.find((b) => b.type === "image" && b.data)
+    if (!image) return undefined
+    const img = Object.assign(new Image(), { src: `data:${image.mimeType};base64,${image.data}` })
+    await img.decode()
+    const canvas = Object.assign(document.createElement("canvas"), { width: iframe.clientWidth * scale, height: iframe.clientHeight * scale })
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return canvas
+  } catch {
+    return undefined
+  }
+}
+
+// Whether the page can read a framed page, which is then drawn from its document.
+const readable = (iframe: HTMLIFrameElement) => !!iframe.contentDocument
+
+// An element drawn as it is laid out, its own transform (its place, its size, its turn) left out: the picture is of its
+// layout box, which modern-screenshot takes from its place on the screen. An identity, not none, so that it still holds
+// its parts' stacking.
+function laidOut(el: Element) {
+  const style = { transform: "matrix(1, 0, 0, 1, 0, 0)", translate: "none", rotate: "none", scale: "none", zoom: "1" }
+  const { width, height } = el.getBoundingClientRect()
+  const moved = el instanceof HTMLElement && (Math.abs(el.offsetWidth - width) > 1 || Math.abs(el.offsetHeight - height) > 1)
+  return moved ? { width: el.offsetWidth, height: el.offsetHeight, style } : { style }
+}
+
+// The browser's own background: white, or Chrome's dark one where the page's color-scheme is dark.
+function ownBackground() {
+  const set = getComputedStyle(document.documentElement).colorScheme
+  const scheme = set === "normal" ? (document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.content ?? "") : set
+  return scheme.includes("dark") && (!scheme.includes("light") || matchMedia("(prefers-color-scheme: dark)").matches) ? "rgb(18, 18, 18)" : "white"
+}
+
+/** Draws what is behind an element under its picture, as Playwright's, cut from the page, has it: the background colours
+ *  from `from` up, the nearest first, then the browser's own. A framed page's whole picture keeps its clear parts, where
+ *  the page that frames it shows. */
+function drawBehind(canvas: HTMLCanvasElement, from: Element | null, whole: boolean) {
+  const g = canvas.getContext("2d")!
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalCompositeOperation = "destination-over"
+  const colours: string[] = []
+  for (let a = from; a; a = a.parentElement) colours.push(getComputedStyle(a).backgroundColor)
+  if (whole) colours.push(getComputedStyle(document.body).backgroundColor) // the body's fills the page, margins and all
+  if (!whole || window.parent === window) colours.push(ownBackground())
+  for (const colour of colours) {
+    g.fillStyle = colour
+    g.fillRect(0, 0, canvas.width, canvas.height)
+  }
+}
+
 /** Playwright MCP's browser_take_screenshot (tools/backend/screenshot.ts), drawn from the DOM
  *  (modern-screenshot): the element a ref names, the viewport, or the full page, answered as its
  *  label and the image (AG-UI content parts, which the bridge gives the agent as MCP image content).
- *  Left out, as in the snapshot: private parts of the page and secret fields. */
+ *  Left out, as in the snapshot: private parts of the page and secret fields. A framed page of another
+ *  origin can't be read, so each that offers the page tools draws itself; the answer says how many could not be drawn. */
 async function screenshot(args: { element?: string; target?: string; type?: "png" | "jpeg" | "webp"; fullPage?: boolean; scale?: "css" | "device" }) {
   const { element, target, type = "png", fullPage, scale = "css" } = args
   if (fullPage && target) return "Error: fullPage cannot be used with element screenshots."
@@ -88,14 +144,47 @@ async function screenshot(args: { element?: string; target?: string; type?: "png
     )
   const el = target ? resolve(target) : document.documentElement
   if (typeof el === "string") return `Error: ${el}`
-  const draw = { png: domToPng, jpeg: domToJpeg, webp: domToWebp }[type]
   // The page drawn from where it is scrolled to.
   const viewport = !target && !fullPage && { width: innerWidth, height: innerHeight, style: { position: "relative", left: `${-scrollX}px`, top: `${-scrollY}px` } }
+  const ratio = scale === "device" ? devicePixelRatio : 1
+  // The framed pages in view that the page can't read, all drawing themselves at once, as pageState's snapshots.
+  const inView = (iframe: HTMLIFrameElement) => {
+    const at = iframe.getBoundingClientRect()
+    if (!iframe.clientWidth || !iframe.clientHeight || !iframe.checkVisibility({ visibilityProperty: true })) return false
+    if (!viewport || iframe.ownerDocument !== document) return true // one in a frame is placed in that frame's window
+    return at.right > 0 && at.bottom > 0 && at.left < innerWidth && at.top < innerHeight
+  }
+  const drawing = new Map([...el.querySelectorAll("iframe")].filter((f) => !readable(f) && !isPrivate(f) && inView(f)).map((f) => [f, pictureOf(f, ratio)]))
+  // modern-screenshot asks filter about a node, then clones it and what is in it, before the next one; so when it has
+  // cloned an iframe, the iframe is the last one asked about. Nodes are told by name, not class: those of a frame of the
+  // page's origin, which it clones as its document, are not this page's classes.
+  let iframe: HTMLIFrameElement
+  let missing = 0
+  const pictures = new Map<HTMLIFrameElement, { src: string; border: string }>() // each cloned iframe's
   const options = {
-    scale: scale === "device" ? devicePixelRatio : 1,
-    quality: type === "jpeg" ? 0.9 : undefined,
-    filter: (n: Node) => !(n instanceof Element && (isPrivate(n) || secret(n))),
+    scale: ratio,
+    filter: (n: Node) => {
+      if (n.nodeName === "IFRAME") iframe = n as HTMLIFrameElement
+      return !(n.nodeType === Node.ELEMENT_NODE && (isPrivate(n as Element) || secret(n as Element)))
+    },
+    onCloneEachNode: async (clone: Node) => {
+      if (clone.nodeName !== "IFRAME" || !inView(iframe)) return
+      const picture = await (drawing.get(iframe) ?? pictureOf(iframe, ratio)) // in a shadow root, or a frame of the page's origin
+      if (picture) pictures.set(clone as HTMLIFrameElement, { src: picture.toDataURL(), border: getComputedStyle(iframe).border })
+      else missing++
+    },
+    // Each picture in its iframe's place: Chrome paints no iframe, its background neither, in an SVG image, which is how
+    // modern-screenshot draws.
+    onCloneNode: () => {
+      for (const [clone, { src, border }] of pictures) {
+        const img = Object.assign(document.createElement("img"), { src })
+        img.style.cssText = clone.style.cssText
+        img.style.border = border // an iframe has one by default, which its clone leaves out
+        clone.replaceWith(img)
+      }
+    },
     ...viewport,
+    ...(target && laidOut(el)),
   }
   // modern-screenshot (4.7.0) reads each element's default styles from a child frame it appends
   // (getSandBox). A sandboxed page of no origin (CSP or iframe sandbox without allow-same-origin, as
@@ -111,14 +200,20 @@ async function screenshot(args: { element?: string; target?: string; type?: "png
   // If a modern-screenshot release changes what it does with no helper window, page-tools-check's
   // "page of no origin" checks fail.
   const opaque = viewport && { style: { ...viewport.style, insetBlockStart: "", insetBlockEnd: "", insetInlineStart: "", insetInlineEnd: "" } }
-  const url =
-    origin === "null"
-      ? await draw(Object.assign(await createContext(el, { ...options, ...opaque, type: `image/${type}`, autoDestruct: true }), { sandbox: document.createElement("iframe") }))
-      : await draw(el, options)
+  const framedPage = el instanceof HTMLIFrameElement && !readable(el) ? el : undefined
+  const canvas = framedPage
+    ? await pictureOf(framedPage, ratio)
+    : origin === "null"
+      ? await domToCanvas(Object.assign(await createContext(el, { ...options, ...opaque, autoDestruct: true }), { sandbox: document.createElement("iframe") }))
+      : await domToCanvas(el, options)
+  if (!canvas) return `Error: Ref ${target} is a framed page that can't be drawn.`
+  drawBehind(canvas, framedPage ?? el.parentElement, !target)
+  const url = canvas.toDataURL(`image/${type}`, type === "jpeg" ? 0.9 : undefined)
   const label = target ? element || "element" : fullPage ? "full page" : "viewport"
   return [
     { type: "text", text: `Screenshot of ${label}` },
     { type: "image", source: { type: "data", value: url.slice(url.indexOf(",") + 1), mimeType: `image/${type}` } },
+    ...(missing ? [{ type: "text", text: `${missing} framed ${missing === 1 ? "page" : "pages"} in it could not be read and ${missing === 1 ? "is" : "are"} not drawn: ${missing === 1 ? "its place is" : "their places are"} blank here, not on the user's screen.` }] : []),
   ]
 }
 
