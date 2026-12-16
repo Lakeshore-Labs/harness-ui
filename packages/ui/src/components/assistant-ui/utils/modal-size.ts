@@ -77,6 +77,24 @@ const storeSize = (key: string, size: ModalSize | null) => {
 const isRtl = (element: Element) =>
   getComputedStyle(element).direction === "rtl";
 
+// Edited: a pane over the page until the pointer is released. A frame (a host's app) is its own document, and the pointer
+// over it goes to it, whatever captured it here, so the resize would stop at its edge (the orb's shield, for its drags).
+const shieldFrames = () => {
+  const shield = document.createElement("div");
+  shield.style.cssText = "position:fixed;inset:0;z-index:2147483000";
+  document.body.append(shield);
+  const released = new AbortController();
+  for (const type of ["pointerup", "pointercancel"])
+    window.addEventListener(
+      type,
+      () => {
+        shield.remove();
+        released.abort();
+      },
+      { capture: true, signal: released.signal },
+    );
+};
+
 // Edited: where the size is kept, the least size and the way it grows are options, for a panel that isn't the modal.
 export const useModalSize = (
   contentRef: RefObject<HTMLElement | null>,
@@ -135,6 +153,7 @@ export const useModalSize = (
           last: null,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
+        shieldFrames();
         event.preventDefault();
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
