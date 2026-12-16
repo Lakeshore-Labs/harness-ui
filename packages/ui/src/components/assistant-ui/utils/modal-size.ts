@@ -159,6 +159,11 @@ export const useModalSize = (
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         const drag = dragRef.current;
         if (!drag || drag.pointerId !== event.pointerId) return;
+        // Edited: released while this handle was gone (its panel hidden mid-drag), the drag is over.
+        if (!event.buttons) {
+          dragRef.current = null;
+          return;
+        }
         if (!drag.last && event.clientX === drag.x && event.clientY === drag.y)
           return;
         drag.last = sizeFromPointer(drag, event);

@@ -64,16 +64,6 @@ import { Starters } from "./orb-starters"
 /** The chat's voice call, as this orb has it (useVoiceCall): the page's one call, if it is this chat's. */
 export type OrbCall = ReturnType<typeof useVoiceCall>
 
-/** Whether an approval or a question holds the turn: the last message requires an action, or an interrupt is open
- * (react-ag-ui marks a message complete when its run pauses on one, thread.aui.tsx). */
-function useWaiting() {
-  const asked = useInterrupts().length > 0
-  const requires = useAuiState(
-    (s) => s.thread.messages.at(-1)?.status?.type === "requires-action"
-  )
-  return asked || requires
-}
-
 /** What the agent is doing. In a call, the orb speaks as the voice does and listens while the person may talk. */
 function useOrbState(call: OrbCall, waiting: boolean): State {
   const running = useAuiState((s) => s.thread.isRunning)
@@ -182,7 +172,9 @@ function OrbChat({
   const appInWindow = Boolean(useMcpAppPane())
   const call = useVoiceCall(voice?.credentials ?? noCredentials)
   const running = useAuiState((s) => s.thread.isRunning)
-  const waiting = useWaiting()
+  // An approval or a question holds the turn: an interrupt is open. Not the last message's requires-action, which a run
+  // that ends on the page's own tools has too, while the page runs them.
+  const waiting = useInterrupts().length > 0
   const state = useOrbState(call, waiting)
   const step = useRunningCall()
   const empty = useAuiState((s) => s.thread.messages.length === 0)
@@ -389,13 +381,17 @@ function OrbChat({
             onClick={() => setFoldedAt(undefined)}
           >
             {waiting || running ? (
-              <span className="orb-unfold-status" role="status">
+              <span className="orb-unfold-status">
                 {waiting ? "Waiting for you" : (step ?? "Working…")}
               </span>
             ) : null}
             <span>Show conversation</span>
           </button>
         ) : null}
+        {/* Said aloud too, beside the button: a button's own content is no live region. */}
+        <span className="sr-only" role="status">
+          {folded && waiting ? "Waiting for you" : ""}
+        </span>
         {empty && hasChats && !listing ? (
           <button type="button" className="orb-unfold" onClick={() => setListing(true)}>
             Chats

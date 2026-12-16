@@ -1,6 +1,7 @@
 // The docked orb's conversation in a real browser: the demo app (apps/web, served by Vite) as the orb (?layout=orb)
 // talks to a stub of the bridge's routes. Its first run replays claude-23-live-output, held open while its command runs;
-// its second claude-02-approve, up to the approval it pauses on. The conversation is resized from its corner away from
+// then one ends on a page tool's call, which the page runs (as claude-18-app-tool's does); then codex-02-approve, whose
+// text comes before the approval it pauses on. The conversation is resized from its corner away from
 // the orb, whichever corner the orb is in; hidden, its button says what runs and that an approval waits; and the
 // person's chats are listed and gone back to, from a conversation and from an empty orb.
 // Usage: node packages/ui/scripts/orb-talk-check.mjs [path to playwright-core]
@@ -22,15 +23,32 @@ const recording = (name) =>
     .map((l) => JSON.parse(l)).map((e) => (e.threadId ? { ...e, threadId: thread } : e))
 const live = recording("claude-23-live-output")
 const ended = live.findIndex((e) => e.type === "TOOL_CALL_RESULT")
-const approve = recording("claude-02-approve")
+const approve = recording("codex-02-approve")
 const asked = approve.slice(0, approve.findIndex((e) => e.type === "RUN_FINISHED") + 1)
+// The command the approval is for, and as its line names it.
+const asking = asked.at(-1).outcome.interrupts[0].message.split("\n")[0]
 const command = "for i in 1 2 3 4 5; do echo line $i; sleep 1; done"
 
+// A run that ends on a page tool's call, and the run its result starts.
+const pageTool = [
+  { type: "RUN_STARTED", threadId: thread, runId: "p1" },
+  { type: "TOOL_CALL_START", toolCallId: "snap", toolCallName: "browser_snapshot", parentMessageId: "p1-m" },
+  { type: "TOOL_CALL_ARGS", toolCallId: "snap", delta: "{}" },
+  { type: "TOOL_CALL_END", toolCallId: "snap" },
+  { type: "RUN_FINISHED", threadId: thread, runId: "p1", outcome: { type: "success", pendingToolCallIds: ["snap"] } },
+]
+const snapped = [
+  { type: "RUN_STARTED", threadId: thread, runId: "p2" },
+  { type: "TEXT_MESSAGE_START", messageId: "p2-m", role: "assistant" },
+  { type: "TEXT_MESSAGE_CONTENT", messageId: "p2-m", delta: "- It is a **contacts** page." },
+  { type: "TEXT_MESSAGE_END", messageId: "p2-m" },
+  { type: "RUN_FINISHED", threadId: thread, runId: "p2", outcome: { type: "success" } },
+]
 const history = [
   { id: "u1", role: "user", content: "Hi" },
   { id: "a1", role: "assistant", content: "Hello from before." },
 ]
-let finish // ends the first run
+let finish // ends the run held open
 let runs = 0
 const agent = createServer((req, res) => {
   const path = new URL(req.url, "http://x").pathname.replace(/^\/agent/, "")
@@ -47,7 +65,13 @@ const agent = createServer((req, res) => {
       finish = () => (send(live.slice(ended)), res.end())
       return
     }
-    if (runs === 2) return send(asked), res.end()
+    if (runs === 2) {
+      send(pageTool.slice(0, -1))
+      finish = () => (send(pageTool.slice(-1)), res.end())
+      return
+    }
+    if (runs === 3) return send(snapped), res.end()
+    if (runs === 4) return send(asked), res.end()
     return send(approve.slice(asked.length, asked.length + 2)) // answered Yes, the command runs on in the next run
   }
   json({}, path === "/options" || path === "/capabilities" ? 501 : 404)
@@ -112,6 +136,20 @@ try {
   const sized = await box(".orb-talk")
   check("dragged from its corner away from the orb, it grows up and to the left, its other corner and the orb staying", near(sized.w, before.w + 200) && near(sized.h, before.h + 90) && near(sized.right, before.right) && near(sized.bottom, before.bottom) && near((await box(".orb")).x, orb.x), { before, sized })
   await shot(page, "sized")
+  // The grip gone mid-drag (the conversation hidden from the keyboard): its drag ends with it.
+  const held = await grip()
+  await page.mouse.move(held.x, held.y)
+  await page.mouse.down()
+  await page.mouse.move(held.x - 10, held.y - 10)
+  await page.getByRole("button", { name: "Hide the conversation" }).press("Enter")
+  await page.mouse.up()
+  await page.getByRole("button", { name: "Show conversation" }).click()
+  const left = await box(".orb-talk")
+  const again = await grip()
+  await page.mouse.move(again.x, again.y)
+  await page.mouse.move(again.x - 80, again.y - 80, { steps: 40 })
+  const hovered = await box(".orb-talk")
+  check("a drag its corner went away in is over: the pointer moved over it later resizes nothing", near(hovered.w, left.w) && near(hovered.h, left.h), { left, hovered })
 
   await page.getByRole("button", { name: "Hide the conversation" }).click()
   const status = page.locator(".orb-unfold")
@@ -122,24 +160,42 @@ try {
   check("the run ended, the button says nothing runs", (await page.locator(".orb-unfold-status").count()) === 0, null)
   if (await status.count()) await status.click()
 
-  await ask("Make a repo")
-  await page.locator(".orb-talk").getByText("git init rec-approve").first().waitFor()
+  // The page's own tool: the agent's run ends on its call, the page runs it, and its result starts the next run.
+  await ask("What page is this?")
+  await page.locator(".orb-talk").getByText("What page is this?").waitFor()
+  while (runs < 2) await page.waitForTimeout(50)
   await page.waitForTimeout(500)
-  check("an approval shows in the conversation", (await page.locator(".orb-caption").count()) === 0 && (await page.locator(".orb-talk").getByRole("button", { name: "Yes", exact: true }).count()) === 1, null)
+  await page.getByRole("button", { name: "Hide the conversation" }).click()
+  await status.waitFor()
+  await page.evaluate(() => {
+    window.said = []
+    const note = () => window.said.push(document.querySelector(".orb-unfold")?.textContent)
+    new MutationObserver(note).observe(document.querySelector(".orb-layer"), { subtree: true, childList: true, characterData: true, attributes: true })
+  })
+  finish()
+  await page.locator(".orb-messages").getByText("contacts").waitFor({ state: "attached" })
+  const said = await page.evaluate(() => [...new Set(window.said)])
+  check("the agent using the page doesn't ask for the person", runs === 3 && said.length > 0 && !said.some((t) => t?.includes("Waiting")), said)
+  if (await status.count()) await status.click()
+
+  await ask("Make a repo")
+  await page.locator(".orb-talk").getByText(asking).first().waitFor()
+  await page.waitForTimeout(500)
+  check("an approval shows in the conversation", (await page.locator(".orb-caption").count()) === 0 && (await page.locator(".orb-talk").getByRole("button", { name: "Yes, proceed", exact: true }).count()) === 1, null)
   check("and the orb asks for attention", (await page.locator(".eye.attention").count()) === 1, await page.locator(".eye").getAttribute("class"))
   await page.getByRole("button", { name: "Hide the conversation" }).click()
   await page.waitForTimeout(500)
   check("hidden, its button says it waits for the person", (await status.innerText()).includes("Waiting for you"), await status.innerText())
   await shot(page, "hidden-waiting")
   await status.click()
-  await page.locator(".orb-talk").getByRole("button", { name: "Yes", exact: true }).click()
+  await page.locator(".orb-talk").getByRole("button", { name: "Yes, proceed", exact: true }).click()
   await page.getByRole("button", { name: "Hide the conversation" }).click()
   await page.waitForTimeout(800)
-  check("approved, the command runs on in the next run, and the button names it", (await status.innerText()).includes("Running git init rec-approve"), await status.innerText())
+  check("approved, the command runs on in the next run, and the button names it", (await status.innerText()).includes(`Running ${asking}`), await status.innerText())
   await status.click()
 
   const kept = await box(".orb-talk")
-  check("shown again, it has the size it was left at", near(kept.w, sized.w) && near(kept.h, sized.h), kept)
+  check("shown again, it has the size it was left at", near(kept.w, left.w) && near(kept.h, left.h), kept)
   // The orb taken to the opposite corner: the conversation opens the other way, and so does its grip.
   const handle = await box(".orb-handle")
   await drag({ x: handle.x + handle.w / 2, y: handle.y + handle.h / 2 }, -1200, -750)
