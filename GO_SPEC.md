@@ -95,6 +95,7 @@ other errors are 503.
 | `RUN_STARTED` / `RUN_FINISHED` ids | the input's `threadId`, `runId` | the client matches runs by its own ids |
 | `RUN_FINISHED` | `Prompt` returned: `cancelled` -> `outcome: {type: "cancelled"}`; another `stopReason` than `end_turn` in `result`; usage in `usage` | the run is the prompt turn; AG-UI's `TokenUsage` maps ACP's `Usage` field for field |
 | `RUN_ERROR` | `Prompt` failed | |
+| `RUN_ERROR` code `ENCODING_ERROR` | none: an event of the run that the AG-UI SDK refuses to encode. It is sent in that event's place, as the stream's last, and the turn is cancelled (`session/cancel`, as Stop does). A rejoin (`/stream`) replays to the same event and ends the same way; the thread takes its next message once the cancelled prompt returns. A reader that left is sent nothing and its turn goes on. The state stream is no run: it ends, and the page reconnects | AG-UI's HTTP+SSE transport: "A failure after the stream opens travels in-stream, as `RUN_ERROR`"; its ADK integration sends this code and cancels the unfinished execution (`endpoint.py`, `adk_agent.py`). TestUnsendableEventFailsRun |
 | text / reasoning | chunks -> START/CONTENT/END, one message per ACP `messageId` | claude-16, codex-04 |
 | `toolCallName` | `name`, else `title` | assistant-ui picks a renderer by name; `title` is per-call display text |
 | `TOOL_CALL_START` | `tool_call` | |
