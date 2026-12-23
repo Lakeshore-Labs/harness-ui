@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"log/slog"
@@ -228,7 +229,7 @@ func stream(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeSSE(w, r, es)
+	stopUnsent(a, r, writeSSE(w, r, es))
 	return nil
 }
 
@@ -297,43 +298,79 @@ func (t Threads) deleteThread(a *agent.Agent, w http.ResponseWriter, r *http.Req
 	return nil
 }
 
-// run starts a run (AG-UI RunAgentInput) and streams its events; leaving stops it (AGUI).
+// run starts a run (AG-UI RunAgentInput) and streams its events; leaving stops it (AGUI), and so
+// does the request's end when an event could not be sent.
 func run(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
-	return runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) { return a.Run(r.Context(), in) })
+	_, err := runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) { return a.Run(r.Context(), in) })
+	return err
 }
 
 // POST /threads/{id}/runs: start a run on the thread; leaving only detaches (rejoin: /stream).
 func runThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
-	return runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) {
+	unsent, err := runWith(w, r, func(in types.RunAgentInput) (iter.Seq[events.Event], error) {
 		return a.RunThread(r.Context(), r.PathValue("id"), in)
 	})
+	stopUnsent(a, r, unsent)
+	return err
 }
 
-func runWith(w http.ResponseWriter, r *http.Request, start func(types.RunAgentInput) (iter.Seq[events.Event], error)) error {
+// runWith starts a run and streams its events; unsent is writeSSE's.
+func runWith(w http.ResponseWriter, r *http.Request, start func(types.RunAgentInput) (iter.Seq[events.Event], error)) (unsent string, err error) {
 	var in types.RunAgentInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		return errors.Join(agent.ErrBadInput, err)
+		return "", errors.Join(agent.ErrBadInput, err)
 	}
 	es, err := start(in)
 	if err != nil {
-		return err
+		return "", err
 	}
-	writeSSE(w, r, es)
-	return nil
+	return writeSSE(w, r, es), nil
 }
 
-func writeSSE(w http.ResponseWriter, r *http.Request, es iter.Seq[events.Event]) {
+// stopUnsent cancels the turn of the thread's run whose page was told it failed (writeSSE's
+// unsent, "" for none), as Stop does: the run is over for the page, which could not be shown what
+// the turn does next, nor answer what it asks.
+func stopUnsent(a *agent.Agent, r *http.Request, unsent string) {
+	if unsent == "" {
+		return
+	}
+	if _, err := a.Abort(context.WithoutCancel(r.Context()), r.PathValue("id"), unsent); err != nil {
+		slog.Error("harness-ui: the turn of a run that could not be sent was not cancelled", "thread", r.PathValue("id"), "run", unsent, "err", err)
+	}
+}
+
+// writeSSE streams events to the reader until they end or the reader leaves. An event of a run that
+// can't be encoded ends the run for the reader: RUN_ERROR in its place (AG-UI: a failure after the
+// stream opens travels in-stream), as AG-UI's ADK integration sends it (endpoint.py,
+// ENCODING_ERROR). unsent is then the run's id, else "". The state stream is no run: it just ends,
+// and its reader reconnects.
+func writeSSE(w http.ResponseWriter, r *http.Request, es iter.Seq[events.Event]) (unsent string) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	out := sse.NewSSEWriter().WithLogger(slog.New(slog.DiscardHandler)) // a reader leaving is normal
+	run := ""
 	for e := range es {
-		if err := out.WriteEvent(r.Context(), w, e); err != nil {
-			if r.Context().Err() == nil { // not the reader leaving: an event the stream could not carry
-				slog.Error("harness-ui: an event could not be sent; the stream ends", "path", r.URL.Path, "event", e.Type(), "err", err)
-			}
-			return
+		if started, ok := e.(*events.RunStartedEvent); ok {
+			run = started.RunID()
 		}
+		err := out.WriteEvent(r.Context(), w, e)
+		if err == nil {
+			continue
+		}
+		if r.Context().Err() != nil { // the reader left
+			return ""
+		}
+		if run != "" { // a run's end is its last event, so none was sent yet
+			failed := events.NewRunErrorEvent(fmt.Sprintf("Part of the answer could not be sent to this page, so the run was stopped (%s: %v).", e.Type(), err),
+				events.WithRunID(run), events.WithErrorCode("ENCODING_ERROR"))
+			if out.WriteEvent(r.Context(), w, failed) != nil { // not the event but the connection: the reader left
+				return ""
+			}
+		}
+		slog.Error("harness-ui: an event could not be sent; the stream ends", "path", r.URL.Path, "event", e.Type(), "err", err)
+		return run
 	}
+	return ""
 }
 
 func reply(w http.ResponseWriter, v any) error {
