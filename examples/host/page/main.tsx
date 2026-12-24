@@ -3,7 +3,7 @@
 // tools with WebMCP (document.modelContext), and harness-ui offers the page's tools to the agent, so the agent opens
 // and arranges what is beside it.
 import "@w3c/webmcp-polyfill/auto"
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { createRoot } from "react-dom/client"
 import { Toaster } from "sonner"
 import { Chat } from "./chat"
@@ -11,11 +11,11 @@ import {
   createDesktopStore,
   Desktop,
   type DesktopStore,
-  type Listed,
+  type Entry,
 } from "@lakeshore-labs/desktop-react"
 import {
   connect,
-  localStorageForUser,
+  localStorageStorage,
 } from "@lakeshore-labs/desktop-react/storage"
 import { StorageProvider, useStorage } from "@lakeshore-labs/databox-react"
 import { Terminal } from "@lakeshore-labs/computer-react"
@@ -29,7 +29,7 @@ import {
 } from "@lakeshore-labs/databox-desktop"
 import "./index.css"
 
-const chat: Listed = {
+const chat: Entry = {
   id: "chat",
   name: "Chat",
   address: "desktop:chat",
@@ -42,7 +42,7 @@ function TerminalApp() {
   const { dirs } = useStorage()
   return <Terminal url="/computer/terminal" onCommandEnd={() => dirs.invalidateAll()} />
 }
-const terminal: Listed = {
+const terminal: Entry = {
   id: "terminal",
   name: "Terminal",
   address: "desktop:terminal",
@@ -61,12 +61,13 @@ function Page({
 }) {
   const { mounts } = useStorage()
   const listed = useMemo(() => [filesApp, ...storageEntries(mounts), terminal, chat], [mounts])
+  // The desktop's entries are its store's: a storage added or removed is an app come or gone.
+  useEffect(() => store.getState().setListed(listed), [store, listed])
   useDesktopFolder(store, desktop)
   return (
     <div className="h-full" {...useFolderDrop(desktop)}>
       <Desktop
         store={store}
-        listed={listed}
         renderers={{ [SCHEME]: Files }}
         name="Desktop"
         // Which app is in a sidebar is the host's to say; the user resizes and closes it.
@@ -89,8 +90,8 @@ fetch("/me").then(async (r) => {
   if (!r.ok) throw new Error(`/me: ${r.status}`)
   const me: { name: string; desktop: string } = await r.json()
   // The desktop's document is kept in this browser, one for each person.
-  const kept = localStorageForUser(me.name)
-  const store = createDesktopStore(kept.load())
+  const kept = localStorageStorage(`desktop.user:${encodeURIComponent(me.name)}`)
+  const store = createDesktopStore({ document: kept.load(), entries: [filesApp, terminal, chat] })
   connect(store, kept)
   createRoot(document.getElementById("root")!).render(
     <StorageProvider baseUrl="/storage">

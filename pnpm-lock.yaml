@@ -121,14 +121,14 @@ importers:
         specifier: github:Lakeshore-Labs/computer#d916667b5a41c7b5d1ce0f89c23bcb395696dc02&path:/packages/react
         version: https://codeload.github.com/Lakeshore-Labs/computer/tar.gz/d916667b5a41c7b5d1ce0f89c23bcb395696dc02#path:/packages/react(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@lakeshore-labs/databox-desktop':
-        specifier: github:Lakeshore-Labs/databox#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/desktop
-        version: git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/desktop(@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz))(@lakeshore-labs/desktop-react@git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7))(react@19.3.1)
+        specifier: github:Lakeshore-Labs/databox#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/desktop
+        version: git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/desktop(@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz))(@lakeshore-labs/desktop-react@https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7))(react@19.3.1)
       '@lakeshore-labs/databox-react':
-        specifier: github:Lakeshore-Labs/databox#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react
-        version: git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)
+        specifier: github:Lakeshore-Labs/databox#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react
+        version: git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)
       '@lakeshore-labs/desktop-react':
-        specifier: github:Lakeshore-Labs/desktop#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react
-        version: git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+        specifier: github:Lakeshore-Labs/desktop#48a2163136962f8c90785d341cc7c164a47bcc6e&path:/packages/react
+        version: https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       '@w3c/webmcp-polyfill':
         specifier: 0.1.1
         version: 0.1.1
@@ -928,6 +928,9 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
+  '@cfworker/json-schema@4.1.9':
+    resolution: {integrity: sha512-H7IlKgkw7PsiKYpvVEPPZgQAv7kEKuobC4LWVdOW3REgcedGVx214jIwIOWlLSIrKl7497rUlr8upIZG5YqPRQ==}
+
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
     hasBin: true
@@ -1401,16 +1404,16 @@ packages:
       '@types/react':
         optional: true
 
-  '@lakeshore-labs/databox-desktop@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/desktop':
-    resolution: {commit: b33fae3a0839748164951ea5e48b03000b800455, path: /packages/desktop, repo: https://github.com/Lakeshore-Labs/databox.git, type: git}
+  '@lakeshore-labs/databox-desktop@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/desktop':
+    resolution: {commit: 1a49f8443b7bab7d6d08bab96492a8a69d85d936, path: /packages/desktop, repo: https://github.com/Lakeshore-Labs/databox.git, type: git}
     version: 0.0.0
     peerDependencies:
       '@lakeshore-labs/databox-react': '*'
       '@lakeshore-labs/desktop-react': '*'
       react: ^19
 
-  '@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react':
-    resolution: {commit: b33fae3a0839748164951ea5e48b03000b800455, path: /packages/react, repo: https://github.com/Lakeshore-Labs/databox.git, type: git}
+  '@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react':
+    resolution: {commit: 1a49f8443b7bab7d6d08bab96492a8a69d85d936, path: /packages/react, repo: https://github.com/Lakeshore-Labs/databox.git, type: git}
     version: 0.0.0
     peerDependencies:
       '@base-ui/react': ^1.9.0
@@ -1419,12 +1422,16 @@ packages:
       sonner: ^2
       xlsx: '>=0.20.3'
 
-  '@lakeshore-labs/desktop-react@git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react':
-    resolution: {commit: 1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a, path: /packages/react, repo: https://github.com/Lakeshore-Labs/desktop.git, type: git}
+  '@lakeshore-labs/desktop-react@https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react':
+    resolution: {gitHosted: true, integrity: sha512-qlDIiiBNZWFq8ydERqPKehqT/0Ujvwh9ttXwlBslZWNI+d9dILKvCGxyNv/MxoyoJg9WyWOckFVyl3VXpa3zNg==, path: /packages/react, tarball: https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e}
     version: 0.0.0
     peerDependencies:
-      react: ^19
-      react-dom: ^19
+      '@modelcontextprotocol/client': ^2.3.0
+      react: ^19.2
+      react-dom: ^19.2
+    peerDependenciesMeta:
+      '@modelcontextprotocol/client':
+        optional: true
 
   '@livekit/mutex@1.1.1':
     resolution: {integrity: sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw==}
@@ -1432,16 +1439,8 @@ packages:
   '@livekit/protocol@1.53.0':
     resolution: {integrity: sha512-dM562Q7sEQbJ9ZghjIpcVuRxRApGNwJW/JfXRub+dJT8J1cC2Tep0SyYkDzOawix7+0x969fnjXt0qEZOxkjbQ==}
 
-  '@modelcontextprotocol/client@2.3.0':
-    resolution: {integrity: sha512-pbHtGj6EeFCHngFE8gtNPaKrsj8Mb1IMw45BLcaPML/m2WTxI7pyYmeNQvaux88Lw8BSO5r7nyRbUyIkICmGrg==}
-    engines: {node: '>=20'}
-
   '@modelcontextprotocol/client@2.4.0':
     resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
-    engines: {node: '>=20'}
-
-  '@modelcontextprotocol/core@2.3.0':
-    resolution: {integrity: sha512-09BHFaNVBe5pB2AhzCfLj0cqmsKLERvZQ4FblzP90UMGLaXVqdZPByFjURwsUYCmxonUW2yAwgTTvle+8O2/8w==}
     engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.4.0':
@@ -5499,6 +5498,7 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   tw-shimmer@0.4.14:
     resolution: {integrity: sha512-Df4Mhpxa/b/YYvwCxhe6M/C0pZ1bYxFkAUrMjgmRO2vimu+QYi1gNHxV+9ZNTMpBtLJHEq9p6zuSzC7wiPeYYA==}
@@ -5716,6 +5716,7 @@ packages:
   webdav@5.11.0:
     resolution: {integrity: sha512-DbUS8rHvWse55EiHM0q5q1z3eVRCLWW7Va7mUqA2/JJdQHIew4Op2HTglHkBJDOAVrQeQf0I+REUJkIrYqtL+w==}
     engines: {node: '>=14'}
+    deprecated: 'This version of WebDAV contains critical vulnerabilities: please upgrade to at least 5.12.1'
 
   webidl-conversions@8.0.1:
     resolution: {integrity: sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ==}
@@ -6256,6 +6257,8 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@cfworker/json-schema@4.1.9': {}
+
   '@dotenvx/dotenvx@1.75.1':
     dependencies:
       '@dotenvx/primitives': 0.8.0
@@ -6636,13 +6639,13 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@lakeshore-labs/databox-desktop@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/desktop(@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz))(@lakeshore-labs/desktop-react@git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7))(react@19.3.1)':
-    dependencies:
-      '@lakeshore-labs/databox-react': git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)
-      '@lakeshore-labs/desktop-react': git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+  ? '@lakeshore-labs/databox-desktop@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/desktop(@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz))(@lakeshore-labs/desktop-react@https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7))(react@19.3.1)'
+  : dependencies:
+      '@lakeshore-labs/databox-react': git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)
+      '@lakeshore-labs/desktop-react': https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       react: 19.3.1
 
-  '@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#b33fae3a0839748164951ea5e48b03000b800455&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)':
+  '@lakeshore-labs/databox-react@git+https://github.com/Lakeshore-Labs/databox.git#1a49f8443b7bab7d6d08bab96492a8a69d85d936&path:/packages/react(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz)':
     dependencies:
       '@aiden0z/pptx-renderer': 1.4.0(pdfjs-dist@6.5.438)
       '@base-ui/react': 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6673,19 +6676,22 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  '@lakeshore-labs/desktop-react@git+https://github.com/Lakeshore-Labs/desktop.git#1b6b2c0a3dfeb78b0a2f524820f1187fbc0e627a&path:/packages/react(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)':
+  '@lakeshore-labs/desktop-react@https://codeload.github.com/Lakeshore-Labs/desktop/tar.gz/48a2163136962f8c90785d341cc7c164a47bcc6e#path:/packages/react(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)':
     dependencies:
-      '@modelcontextprotocol/client': 2.3.0
-      '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.3.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@cfworker/json-schema': 4.1.9
+      '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       class-variance-authority: 0.7.1
+      cmdk: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       cn: 0.4.0
       lucide-react: 1.77.0(@types/react@19.3.0)(react@19.3.1)
       motion: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      radix-ui: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      radix-ui: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-grid-layout: 2.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zustand: 5.1.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+    optionalDependencies:
+      '@modelcontextprotocol/client': 2.4.0
     transitivePeerDependencies:
       - '@modelcontextprotocol/core'
       - '@modelcontextprotocol/server'
@@ -6702,16 +6708,6 @@ snapshots:
     dependencies:
       '@bufbuild/protobuf': 1.10.1
 
-  '@modelcontextprotocol/client@2.3.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.3.0
-      cross-spawn: 7.0.6
-      eventsource: 3.0.7
-      eventsource-parser: 3.1.1
-      jose: 6.2.18
-      pkce-challenge: 5.0.1
-      zod: 4.6.7
-
   '@modelcontextprotocol/client@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
@@ -6722,24 +6718,9 @@ snapshots:
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
-  '@modelcontextprotocol/core@2.3.0':
-    dependencies:
-      zod: 4.6.7
-
   '@modelcontextprotocol/core@2.4.0':
     dependencies:
       zod: 4.6.7
-
-  '@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.3.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
-    dependencies:
-      '@modelcontextprotocol/client': 2.3.0
-      '@modelcontextprotocol/core': 2.4.0
-      '@standard-schema/spec': 1.1.0
-      zod: 4.6.7
-    optionalDependencies:
-      '@modelcontextprotocol/server': 2.4.0
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
 
   '@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
