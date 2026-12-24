@@ -133,7 +133,12 @@ func samplesHost(t *testing.T) *host {
 		t.Fatal(err)
 	}
 	h := newHost(nil, st, filepath.Join(data, "homes"))
-	if h.files, err = databox.New(databox.Options{Store: st, CacheDir: filepath.Join(data, "storage"), Prefix: "/storage", Connect: h.connect}); err != nil {
+	s, err := sample.Start(filepath.Join(data, "sample-archive"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if h.files, err = databox.New(databox.Options{Store: st, CacheDir: filepath.Join(data, "storage"), Prefix: "/storage", Connect: h.connect, Allow: s.Addrs()}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { h.files.Close() })
@@ -143,11 +148,9 @@ func samplesHost(t *testing.T) *host {
 	if err := h.writeHomes(); err != nil {
 		t.Fatal(err)
 	}
-	s, err := h.startSamples(context.Background(), filepath.Join(data, "sample-archive"))
-	if err != nil {
+	if err := h.renewSamples(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(s.Close)
 	return h
 }
 
@@ -162,17 +165,20 @@ func TestAStartLeavesTheHomesAndTheSampleStoragesAlone(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := newHost(nil, st, filepath.Join(data, "homes"))
-		if h.files, err = databox.New(databox.Options{Store: st, CacheDir: storage, Prefix: "/storage", Connect: h.connect}); err != nil {
+		s, err := sample.Start(filepath.Join(data, "sample-archive"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(s.Close)
+		if h.files, err = databox.New(databox.Options{Store: st, CacheDir: storage, Prefix: "/storage", Connect: h.connect, Allow: s.Addrs()}); err != nil {
 			t.Fatal(err)
 		}
 		if err := h.homesStorage(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		s, err := h.startSamples(context.Background(), filepath.Join(data, "sample-archive"))
-		if err != nil {
+		if err := h.renewSamples(context.Background(), s); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(s.Close)
 		return h
 	}
 	first := start()
