@@ -114,31 +114,24 @@ func (h *host) connect(_ context.Context, to databox.Target) error {
 	return fmt.Errorf("this example connects only to its own sample servers, not %s", net.JoinHostPort(to.Host, to.Port))
 }
 
-// startSamples starts the sample servers, their Archive's files in dir, and adds their storages. It first removes
-// every storage but the homes: the sample servers are new at each start, and a storage may connect only to them
-// (connect), so no storage an earlier start or a person added reaches anything now.
-func (h *host) startSamples(ctx context.Context, dir string) (*sample.Servers, error) {
+// renewSamples adds the storages of the sample servers, which are started before the library is opened: it is told
+// their addresses then (databox.Options.Allow). It first removes every storage but the homes: the sample servers are
+// new at each start, and a storage may connect only to them (connect), so no storage an earlier start or a person
+// added reaches anything now.
+func (h *host) renewSamples(ctx context.Context, s *sample.Servers) error {
 	rs, err := h.records.Records()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range rs {
 		if r.ID == h.homesID {
 			continue
 		}
 		if _, err := h.files.Delete(r.ID, true); err != nil { // what it had not sent goes to a server that is gone
-			return nil, fmt.Errorf("removing %s: %w", r.Name, err)
+			return fmt.Errorf("removing %s: %w", r.Name, err)
 		}
 	}
-	s, err := sample.Start(dir)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.addSamples(ctx, s); err != nil {
-		s.Close()
-		return nil, err
-	}
-	return s, nil
+	return h.addSamples(ctx, s)
 }
 
 // listenAddr refuses an address other than this machine's own, as databox's demo does: with no sign-in, anyone who
@@ -727,7 +720,11 @@ func main() {
 	if h.records, err = filestore.Open(filepath.Join(storage, "settings.json")); err != nil {
 		log.Fatal(err)
 	}
-	if h.files, err = databox.New(databox.Options{Store: h.records, CacheDir: storage, Prefix: "/storage", Connect: h.connect}); err != nil {
+	samples, err := sample.Start(filepath.Join(*sessionDir, "sample-archive"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if h.files, err = databox.New(databox.Options{Store: h.records, CacheDir: storage, Prefix: "/storage", Connect: h.connect, Allow: samples.Addrs()}); err != nil {
 		log.Fatal(err)
 	}
 	if err := h.homesStorage(context.Background()); err != nil {
@@ -736,8 +733,7 @@ func main() {
 	if err := h.writeHomes(); err != nil {
 		log.Fatal(err)
 	}
-	samples, err := h.startSamples(context.Background(), filepath.Join(*sessionDir, "sample-archive"))
-	if err != nil {
+	if err := h.renewSamples(context.Background(), samples); err != nil {
 		log.Fatal(err)
 	}
 	opts := agent.Options{CwdFor: func(ctx context.Context) string {
