@@ -6,7 +6,7 @@ replace github.com/Lakeshore-Labs/harness-ui => ../..
 
 require (
 	github.com/Lakeshore-Labs/computer v0.0.0-20261127100348-d916667b5a41
-	github.com/Lakeshore-Labs/databox v0.0.0-20261225044022-f5f6289c8ad4
+	github.com/Lakeshore-Labs/databox v0.0.0-20261225085322-9fdde6a73aa7
 	github.com/Lakeshore-Labs/gbash v0.0.43-0.20261125114809-f4d0cf5e9fc3
 	github.com/Lakeshore-Labs/harness-ui v0.0.0
 	github.com/Lakeshore-Labs/pi-durable-go v0.0.0-20261127121420-8dc7413e35c5
