@@ -66,8 +66,8 @@ github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.0 h1:mklaPbT4f/EiDr1Q+zPrEt
 github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.0/go.mod h1:D56Cl9r8M5i3UwAchE+LlLc5hPN3kJtdZNVJn06lSHU=
 github.com/Lakeshore-Labs/computer v0.0.0-20261127100348-d916667b5a41 h1:ncEU3h2rSjzvnv1XWIozTn/tjLWyxRdCnkfXhz36Ah8=
 github.com/Lakeshore-Labs/computer v0.0.0-20261127100348-d916667b5a41/go.mod h1:MNrOCW/sPFrpZnvgYjZqlqzLA/OCE/oJQFp1khfMVr4=
-github.com/Lakeshore-Labs/databox v0.0.0-20261224144126-0830e2b3d879 h1:oEG1vUEWjPyiHo7bwOJ5U7bgt8eP0l0BZha+mzIwQ30=
-github.com/Lakeshore-Labs/databox v0.0.0-20261224144126-0830e2b3d879/go.mod h1:XxG2B3teL1XKQfN8nhcEG03NtvXnNqUSRnihnud/qgU=
+github.com/Lakeshore-Labs/databox v0.0.0-20261225044022-f5f6289c8ad4 h1:StnMFGqgFyQDuOGYPQh7oqzdDvfnMQTTWVFPuAaE3Cs=
+github.com/Lakeshore-Labs/databox v0.0.0-20261225044022-f5f6289c8ad4/go.mod h1:XxG2B3teL1XKQfN8nhcEG03NtvXnNqUSRnihnud/qgU=
 github.com/Lakeshore-Labs/gbash v0.0.43-0.20261125114809-f4d0cf5e9fc3 h1:5bg+PLzkoErbuHg59/Ix4bpv85GAez4z8WyqwxEflMI=
 github.com/Lakeshore-Labs/gbash v0.0.43-0.20261125114809-f4d0cf5e9fc3/go.mod h1:tx5Zdgv94T+y5iJ24lwUFMls0CN24d/mqyh5FMsjnCM=
 github.com/Lakeshore-Labs/gbash/contrib/awk v0.0.42 h1:N6AOpY0JjgTtpfEJ6lKjGGYTXBLWgYoVIZIHwFAsoR0=
