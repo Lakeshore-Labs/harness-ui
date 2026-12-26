@@ -1,0 +1,11 @@
+{
+  "name": "@harness-ui/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "peerDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/core": "^2.4.0"
+  }
+}

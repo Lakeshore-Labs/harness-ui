@@ -157,6 +157,13 @@ loads it from `mcpAppsSandboxUrl` as given; for an origin per thread, server or 
 of the view that returns its URL. A view's own tools (MCP Apps, "App-Provided Tools") are the agent's while
 it is shown.
 
+For a host with its own MCP `AppBridge`, mount the proxy iframe, then call
+`await bridge.connect(sandboxTransport(iframe, new URL(proxyURL).origin))`.
+The transport checks the sending window and origin and sends only to that origin.
+It is exported by `@harness-ui/ui`. Hosts that only need the transport can install
+`@harness-ui/sandbox` from the same revision at `packages/ui/src/sandbox` with
+their existing MCP client and core packages. It has no React dependency.
+
 A view's requests to its server go to the thread's route, `POST /threads/{id}/mcp-apps`, unless the
 host has its own MCP client for that server: `mcpAppsClient={({ serverId, threadId }) => client}`
 (a connected `Client` of `@modelcontextprotocol/client`, or a promise of one; undefined keeps that

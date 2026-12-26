@@ -27,6 +27,7 @@ export {
   ArtifactViewToggle,
 } from "./components/artifacts"
 export { McpAppPane, type McpAppsClient, McpAppView, type McpAppViewProps, useMcpAppPane } from "./components/mcp-apps"
+export { sandboxTransport } from "./sandbox"
 // Tabs for a side panel, holding what the host passes (its artifacts, its views); the host keeps which and in what order.
 export { type PanelTab, PanelTabs, type PanelTabsProps } from "./components/panel-tabs"
 // A host's own interrupt cards answer here, so all open interrupts go back in one resume, as AG-UI resumes a run.

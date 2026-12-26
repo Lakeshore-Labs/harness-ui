@@ -31,8 +31,8 @@ import {
   type McpUiResourceCsp,
   type McpUiResourcePermissions,
   type McpUiSandboxProxyReadyNotification,
-  PostMessageTransport,
 } from "@modelcontextprotocol/ext-apps/app-bridge"
+import { sandboxTransport } from "../sandbox"
 import { Maximize2Icon, PanelRightIcon } from "lucide-react"
 import { Artifact, ArtifactAction, ArtifactActions, ArtifactClose, ArtifactHeader, ArtifactTitle } from "@harness-ui/ui/components/artifact"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
@@ -488,7 +488,7 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
     // A browser without MessageEvent.userActivation stamps nothing, so all three are refused.
     const stamps = new Map<unknown, { active: boolean; at: number }>()
     const stamp = (e: MessageEvent & { userActivation?: { isActive: boolean } | null }) => {
-      if (e.source !== iframe.contentWindow || !isRecord(e.data) || !GUARDED.has(e.data.method as string)) return
+      if (e.source !== iframe.contentWindow || e.origin !== sandbox.origin || !isRecord(e.data) || !GUARDED.has(e.data.method as string)) return
       stamps.set(e.data.id, { active: e.userActivation?.isActive === true, at: performance.now() })
     }
     const pressed = ({ mcpReq }: { mcpReq: { id: unknown } }, within = Infinity) => {
@@ -506,11 +506,10 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
       settle()
       if (live) now.current.onFail(`Failed to set up MCP app${serverId ? ` for "${serverId}"` : ""}. Check that ${sandbox.host} is not blocked by your network or browser.`)
     }
-    function onReady({ source, data }: MessageEvent) {
-      if (source !== iframe.contentWindow || data?.method !== PROXY_READY) return
+    function onReady({ source, origin, data }: MessageEvent) {
+      if (source !== iframe.contentWindow || origin !== sandbox.origin || data?.method !== PROXY_READY) return
       settle()
-      const view = iframe.contentWindow!
-      b.connect(new PostMessageTransport(view, view))
+      b.connect(sandboxTransport(iframe, sandbox.origin))
         .then(() => {
           if (client) guard(client)
           return live ? b.sendSandboxResourceReady({ html, csp, permissions }) : undefined
