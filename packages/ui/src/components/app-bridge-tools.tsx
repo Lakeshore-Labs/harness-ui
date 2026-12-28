@@ -135,10 +135,27 @@ export function useAppBridgeTools(frames: BridgedFrame[]): Toolkit {
     for (const [bridge, detach] of attached.current) if (!bridges.includes(bridge)) detach()
     for (const bridge of bridges) {
       if (attached.current.has(bridge)) continue
-      const request: ViewRequest = (method, params) => (method === "tools/list" ? bridge.listTools(params as never) : bridge.callTool(params as never, { timeout: CALL_TIMEOUT }))
+      const iframe = iframeOf.get(bridge)
+      let page: AbortController | undefined
       const initialized = () => {
+        page?.abort()
         const app = bridge.getAppVersion()?.name
-        if (app && bridge.getAppCapabilities()?.tools) offer(bridge, app, request, iframeOf.get(bridge))
+        if (!app || !bridge.getAppCapabilities()?.tools) return drop(bridge)
+        page = new AbortController()
+        const { signal } = page
+        const request: ViewRequest = async (method, params) => {
+          if (method === "tools/list") return bridge.listTools(params as never, { signal })
+          const call = params as Parameters<AppBridge["callTool"]>[0]
+          try {
+            return await bridge.callTool(call, { timeout: CALL_TIMEOUT, signal })
+          } catch (error) {
+            // A click can replace the document before it answers. Let act() read the new
+            // page, without retrying the action or swallowing a view's own tool errors.
+            if (signal.aborted && iframe && PAGE_TOOLS.has(call.name)) return { content: [] }
+            throw error
+          }
+        }
+        offer(bridge, app, request, iframe)
       }
       const unclose = onClose(bridge, () => drop(bridge))
       bridge.addEventListener("initialized", initialized)

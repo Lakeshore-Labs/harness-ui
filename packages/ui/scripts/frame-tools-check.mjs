@@ -116,10 +116,18 @@ try {
   const gone = await call("browser_click", { element: "Count", target: stale })
   check("a removed frame leaves the snapshot, and its refs are not in the page", !/Frame 1/.test(snap) && /Frame 2/.test(snap) && /not in the current page/.test(gone.result ?? ""), { snap: snap.slice(0, 300), stale, gone: gone.result?.slice(-200) ?? gone })
 
+  // The click replaces the document before it can send its answer. The same bridge hosts the next page.
+  const link = /link "Next document" \[ref=(f\d+e\d+)\]/.exec(snap)?.[1]
+  const next = await Promise.race([
+    call("browser_click", { target: link }),
+    page.waitForTimeout(5000).then(() => ({ error: "click still pending" })),
+  ])
+  check("a click that navigates a frame answers with the new page", /Frame 4/.test(next.result ?? "") && !/Frame 2/.test(next.result), next.result?.slice(0, 300) ?? next)
+
   await page.evaluate(() => window.closeFrame?.(2))
   await page.waitForTimeout(300)
   snap = (await call("browser_snapshot")).result ?? ""
-  check("closing a frame's bridge takes it out of the snapshot", !/Frame 2/.test(snap), snap.slice(0, 300))
+  check("closing a frame's bridge takes it out of the snapshot", !/Frame [24]/.test(snap), snap.slice(0, 300))
 
   // A framed page of no origin, as a host frames an app's page: every page tool, called by the
   // frame's refs (f<N>e<M>) through the page's tools, and the frame's own screenshot with no target
