@@ -44,11 +44,12 @@ a stream you manage yourself.
   inside `resolve`. Pick the `Agent` in your outer handler, or put the value in the request's
   context.
 - **Multi-user hosts:** The host owns the harness processes, credentials, users and auth: `resolve`
-  decides which `Agent` serves a request. For several users on one agent, check thread ownership on
-  `/threads/{id}` in your middleware, pass `server.Threads` (the caller's list, and recording new
-  threads), and use `agent.Options.Open` (each session's own MCP servers and system prompt, with
-  `agent.Elicit` answering those servers' questions in the thread). The harness owns the history
-  and the thread list (ACP `session/list` and `session/load`). harness-ui stores nothing.
+  decides which `Agent` serves a request. For several users on one agent, pass `server.Threads`
+  (`Allow` checks thread ownership on every thread-scoped route; `List`, `Created`, and `Deleted`
+  track the caller's threads), and use `agent.Options.Open` (each session's own MCP servers and
+  system prompt, with `agent.Elicit` answering those servers' questions in the thread). The harness
+  owns the history and the thread list (ACP `session/list` and `session/load`). harness-ui stores
+  nothing.
   If you keep the caller's thread IDs,
   your `server.Threads.List` can return `a.ThreadsByID(ctx, ids)`. It keeps only matching summaries
   and stops paging once it finds every ID. ACP has no ID filter on `session/list`, so a missing ID

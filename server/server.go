@@ -27,11 +27,13 @@ var ErrForbidden = errors.New("forbidden")
 
 // Threads is the host's record of who has which thread, for a server several users share, with
 // the caller in the request's ctx: what only the library knows (the agent's new ids, a delete
-// done). Any may be nil: the agent's own list (session/list), nothing recorded. The host also checks
-// each /threads/{id} request's thread is the caller's.
+// done). Any may be nil: the agent's own list (session/list), all threads allowed, nothing recorded.
 type Threads struct {
 	// List is the caller's threads, newest first (GET /threads); Running is filled in here.
 	List func(ctx context.Context) ([]agent.Summary, error)
+	// Allow reports whether the caller in ctx may access threadID on any thread-scoped route.
+	// Returning false answers 403; a non-nil error answers 503. Nil allows every thread.
+	Allow func(ctx context.Context, threadID string) (bool, error)
 	// Created records a thread just made for the caller (POST /threads, fork). An error deletes the
 	// thread (closes it, for an agent that can't delete) and fails the request: its id may already be
 	// in the host's record for someone else, the likeliest reason recording it fails.
@@ -48,22 +50,36 @@ func Handler(resolve func(*http.Request) (*agent.Agent, error), threads Threads)
 	with := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 		return serve(resolve, f)
 	}
+	withThread := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+		return with(func(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+			if threads.Allow != nil {
+				ok, err := threads.Allow(r.Context(), r.PathValue("id"))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return ErrForbidden
+				}
+			}
+			return f(a, w, r)
+		})
+	}
 	mux.HandleFunc("POST /threads", with(threads.newThread))
 	mux.HandleFunc("GET /capabilities", with(capabilities))
 	mux.HandleFunc("GET /options", with(options))
 	mux.HandleFunc("GET /threads", with(threads.listThreads))
-	mux.HandleFunc("GET /threads/{id}", with(getThread))
-	mux.HandleFunc("POST /threads/{id}", with(getThread)) // with the page's tools and instructions, for its first load
-	mux.HandleFunc("GET /threads/{id}/stream", with(stream))
-	mux.HandleFunc("GET /threads/{id}/state", with(state))
-	mux.HandleFunc("POST /threads/{id}/state", with(state)) // with the page's tools and instructions, for its first load
-	mux.HandleFunc("POST /threads/{id}/runs", with(runThread))
-	mux.HandleFunc("POST /threads/{id}/cancel", with(cancel))
-	mux.HandleFunc("POST /threads/{id}/steer", with(steer))
-	mux.HandleFunc("POST /threads/{id}/fork", with(threads.fork))
-	mux.HandleFunc("POST /threads/{id}/title", with(rename))
-	mux.HandleFunc("DELETE /threads/{id}", with(threads.deleteThread))
-	mux.HandleFunc("POST /threads/{id}/mcp-apps", with(mcpApps))
+	mux.HandleFunc("GET /threads/{id}", withThread(getThread))
+	mux.HandleFunc("POST /threads/{id}", withThread(getThread)) // with the page's tools and instructions, for its first load
+	mux.HandleFunc("GET /threads/{id}/stream", withThread(stream))
+	mux.HandleFunc("GET /threads/{id}/state", withThread(state))
+	mux.HandleFunc("POST /threads/{id}/state", withThread(state)) // with the page's tools and instructions, for its first load
+	mux.HandleFunc("POST /threads/{id}/runs", withThread(runThread))
+	mux.HandleFunc("POST /threads/{id}/cancel", withThread(cancel))
+	mux.HandleFunc("POST /threads/{id}/steer", withThread(steer))
+	mux.HandleFunc("POST /threads/{id}/fork", withThread(threads.fork))
+	mux.HandleFunc("POST /threads/{id}/title", withThread(rename))
+	mux.HandleFunc("DELETE /threads/{id}", withThread(threads.deleteThread))
+	mux.HandleFunc("POST /threads/{id}/mcp-apps", withThread(mcpApps))
 	var links signIns
 	mux.HandleFunc("GET /auth", with(authMethods))
 	mux.HandleFunc("POST /auth", with(links.authenticate))

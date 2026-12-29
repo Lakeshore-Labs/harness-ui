@@ -136,3 +136,82 @@ func testThreads(t *testing.T, canDelete bool) {
 	}
 	fake.mu.Lock()
 }
+
+func TestThreadsAllow(t *testing.T) {
+	fake := &closingAgent{canDelete: true}
+	clientIn, agentOut := io.Pipe()
+	agentIn, clientOut := io.Pipe()
+	acp.NewAgentSideConnection(fake, agentOut, agentIn)
+	a, err := agent.New(context.Background(), struct {
+		io.Reader
+		io.Writer
+	}{clientIn, clientOut}, agent.Options{Cwd: "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		allowErr error
+		checked  []string
+	)
+	h := server.Handler(func(*http.Request) (*agent.Agent, error) { return a, nil }, server.Threads{
+		Allow: func(_ context.Context, id string) (bool, error) {
+			checked = append(checked, id)
+			if allowErr != nil {
+				return false, allowErr
+			}
+			return id == "mine", nil
+		},
+	})
+
+	// Every thread-scoped route enforces Allow without the caller inspecting URLs.
+	threadRoutes := []struct{ method, path string }{
+		{"GET", "/threads/other"},
+		{"POST", "/threads/other"},
+		{"GET", "/threads/other/stream"},
+		{"GET", "/threads/other/state"},
+		{"POST", "/threads/other/state"},
+		{"POST", "/threads/other/runs"},
+		{"POST", "/threads/other/cancel"},
+		{"POST", "/threads/other/steer"},
+		{"POST", "/threads/other/fork"},
+		{"POST", "/threads/other/title"},
+		{"DELETE", "/threads/other"},
+		{"POST", "/threads/other/mcp-apps"},
+	}
+	for _, rt := range threadRoutes {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(rt.method, rt.path, strings.NewReader("{}")))
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s %s = %d, want 403", rt.method, rt.path, w.Code)
+		}
+	}
+	if len(checked) != len(threadRoutes) {
+		t.Fatalf("Allow called %d times, want %d", len(checked), len(threadRoutes))
+	}
+
+	// Non-thread routes do not invoke Allow.
+	checked = nil
+	for _, rt := range []struct{ method, path string }{
+		{"GET", "/capabilities"},
+		{"GET", "/auth"},
+		{"POST", "/threads"},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(rt.method, rt.path, strings.NewReader("{}")))
+		if w.Code == http.StatusForbidden {
+			t.Errorf("%s %s = 403, want non-thread route allowed", rt.method, rt.path)
+		}
+	}
+	if len(checked) != 0 {
+		t.Errorf("non-thread routes called Allow with %v", checked)
+	}
+
+	// An error from Allow answers 503 (never 403).
+	allowErr = errors.New("db down")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/threads/mine", nil))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Errorf("Allow error = %d, want 503", w.Code)
+	}
+}

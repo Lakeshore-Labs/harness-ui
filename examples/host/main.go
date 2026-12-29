@@ -341,7 +341,7 @@ func (h *host) home(ctx context.Context, p sample.Person) (afero.Fs, error) {
 // and the chat at /.
 func (h *host) routes(mux *http.ServeMux, api http.Handler) {
 	mux.HandleFunc("/choose", h.choose)
-	mux.Handle("/agent/", http.StripPrefix("/agent", h.guard(api)))
+	mux.Handle("/agent/", http.StripPrefix("/agent", api))
 	// The person is a cookie, so a request another origin's page sends is refused, as databox asks
 	// of such a host: a page on a sibling subdomain (the sandbox's) would otherwise add a storage.
 	mux.Handle("/storage/", http.NewCrossOriginProtection().Handler(h.files.Handler(func(r *http.Request) (databox.Namespace, error) {
@@ -446,24 +446,6 @@ func (h *host) chosen(next http.Handler) http.Handler {
 	})
 }
 
-// guard lets the person reach only their own threads. The host doesn't mount server.AGUI, whose runs
-// name their thread in the body.
-func (h *host) guard(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p, ok := current(r.Context())
-		if !ok {
-			http.Error(w, "choose who you are at /choose", http.StatusUnauthorized)
-			return
-		}
-		rest, _ := strings.CutPrefix(r.URL.Path, "/threads/")
-		if id, _, _ := strings.Cut(rest, "/"); rest != r.URL.Path && h.owner(id) != p.ID {
-			http.NotFound(w, r)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 func (h *host) owner(thread string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -473,6 +455,10 @@ func (h *host) owner(thread string) string {
 // threads is harness-ui's record of whose threads are whose; list is every thread (agent.Agent's Threads).
 func (h *host) threads(list func(context.Context) ([]agent.Summary, error)) server.Threads {
 	return server.Threads{
+		Allow: func(ctx context.Context, id string) (bool, error) {
+			p, ok := current(ctx)
+			return ok && h.owner(id) == p.ID, nil
+		},
 		List: func(ctx context.Context) ([]agent.Summary, error) {
 			p, _ := current(ctx)
 			all, err := list(ctx)

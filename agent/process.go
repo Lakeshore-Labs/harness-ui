@@ -83,24 +83,24 @@ func Start(ctx context.Context, cmd *exec.Cmd, opts Options) (*Process, error) {
 // Close disconnects the agent, sends SIGTERM to the process group and reaps the
 // command. After one second it sends SIGKILL to any remaining group members.
 // It returns the command's wait error, suppressing SIGTERM/SIGKILL only when
-// Close initiated termination (a prior crash signal is preserved).
+// the agent was still connected when Close was called.
 // Repeated calls return the same result.
 func (p *Process) Close() error {
 	p.once.Do(func() {
-		alreadyDone := false
+		connected := true
 		select {
 		case <-p.Agent.Done():
-			alreadyDone = true
+			connected = false
 		default:
 		}
 		p.in.Close()
 		p.out.Close()
-		p.err = p.stop(alreadyDone)
+		p.err = p.stop(connected)
 	})
 	return p.err
 }
 
-func (p *Process) stop(alreadyDone bool) error {
+func (p *Process) stop(connected bool) error {
 	// Signal before Wait can release the leader's PID for reuse.
 	group := -p.cmd.Process.Pid
 	syscall.Kill(group, syscall.SIGTERM)
@@ -112,49 +112,35 @@ func (p *Process) stop(alreadyDone bool) error {
 	wait := make(chan error, 1)
 	go func() { wait <- p.cmd.Wait() }()
 
-	// Track whether the process group is already gone so a slow WaitDelay on
-	// non-file Stderr cannot trigger a late SIGKILL against a recycled PGID.
-	// Without cgroups, a tiny race remains between polls after the leader exits.
-	var (
-		err    error
-		reaped bool
-	)
+	// Track whether the process group is gone so a slow WaitDelay on non-file
+	// Stderr cannot trigger a late SIGKILL against a recycled PGID.
+	var err error
 	for {
-		if !reaped {
-			select {
-			case err = <-wait:
-				reaped = true
-				if syscall.Kill(group, 0) != nil {
-					goto done
-				}
-			case <-poll.C:
-				if syscall.Kill(group, 0) != nil {
+		select {
+		case err = <-wait:
+			wait = nil
+			if syscall.Kill(group, 0) != nil {
+				goto done
+			}
+		case <-poll.C:
+			if syscall.Kill(group, 0) != nil {
+				if wait != nil {
 					err = <-wait
-					goto done
 				}
-			case <-grace.C:
-				if syscall.Kill(group, 0) == nil {
-					syscall.Kill(group, syscall.SIGKILL)
-				}
+				goto done
+			}
+		case <-grace.C:
+			if syscall.Kill(group, 0) == nil {
+				syscall.Kill(group, syscall.SIGKILL)
+			}
+			if wait != nil {
 				err = <-wait
-				goto done
 			}
-		} else {
-			select {
-			case <-poll.C:
-				if syscall.Kill(group, 0) != nil {
-					goto done
-				}
-			case <-grace.C:
-				if syscall.Kill(group, 0) == nil {
-					syscall.Kill(group, syscall.SIGKILL)
-				}
-				goto done
-			}
+			goto done
 		}
 	}
 done:
-	if !alreadyDone {
+	if connected {
 		if exit, ok := err.(*exec.ExitError); ok {
 			switch exit.Sys().(syscall.WaitStatus).Signal() {
 			case syscall.SIGTERM, syscall.SIGKILL:
