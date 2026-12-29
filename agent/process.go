@@ -25,8 +25,8 @@ type Process struct {
 // Start runs cmd in its own process group and initializes the agent over stdio.
 // It sets cmd's stdin, stdout and process group. The caller configures the rest,
 // including stderr. For a non-file stderr writer, WaitDelay defaults to two seconds.
-// The context bounds initialization only (30 seconds if it has no deadline).
-// Call Close even if Agent.Done has closed. Do not call cmd.Wait.
+// The context bounds initialization only (pass context.WithTimeout to cap slow
+// handshakes). Call Close even if Agent.Done has closed. Do not call cmd.Wait.
 func Start(ctx context.Context, cmd *exec.Cmd, opts Options) (*Process, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -63,11 +63,6 @@ func Start(ctx context.Context, cmd *exec.Cmd, opts Options) (*Process, error) {
 		return nil, err
 	}
 
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-	}
 	a, err := New(ctx, struct {
 		io.Reader
 		io.Writer
@@ -87,48 +82,84 @@ func Start(ctx context.Context, cmd *exec.Cmd, opts Options) (*Process, error) {
 
 // Close disconnects the agent, sends SIGTERM to the process group and reaps the
 // command. After one second it sends SIGKILL to any remaining group members.
-// It returns the command's wait error except for termination by SIGTERM or SIGKILL.
+// It returns the command's wait error, suppressing SIGTERM/SIGKILL only when
+// Close initiated termination (a prior crash signal is preserved).
 // Repeated calls return the same result.
 func (p *Process) Close() error {
 	p.once.Do(func() {
+		alreadyDone := false
+		select {
+		case <-p.Agent.Done():
+			alreadyDone = true
+		default:
+		}
 		p.in.Close()
 		p.out.Close()
-		p.err = p.stop()
+		p.err = p.stop(alreadyDone)
 	})
 	return p.err
 }
 
-func (p *Process) stop() error {
+func (p *Process) stop(alreadyDone bool) error {
 	// Signal before Wait can release the leader's PID for reuse.
 	group := -p.cmd.Process.Pid
 	syscall.Kill(group, syscall.SIGTERM)
 	grace := time.NewTimer(time.Second)
 	defer grace.Stop()
+	poll := time.NewTicker(20 * time.Millisecond)
+	defer poll.Stop()
+
 	wait := make(chan error, 1)
 	go func() { wait <- p.cmd.Wait() }()
 
-	var err error
-	select {
-	case err = <-wait:
-		// The leader may have exited while a descendant ignored SIGTERM.
-		// Stop watching as soon as the group disappears.
-	watch:
-		for syscall.Kill(group, 0) == nil {
+	// Track whether the process group is already gone so a slow WaitDelay on
+	// non-file Stderr cannot trigger a late SIGKILL against a recycled PGID.
+	// Without cgroups, a tiny race remains between polls after the leader exits.
+	var (
+		err    error
+		reaped bool
+	)
+	for {
+		if !reaped {
 			select {
+			case err = <-wait:
+				reaped = true
+				if syscall.Kill(group, 0) != nil {
+					goto done
+				}
+			case <-poll.C:
+				if syscall.Kill(group, 0) != nil {
+					err = <-wait
+					goto done
+				}
 			case <-grace.C:
-				syscall.Kill(group, syscall.SIGKILL)
-				break watch
-			case <-time.After(20 * time.Millisecond):
+				if syscall.Kill(group, 0) == nil {
+					syscall.Kill(group, syscall.SIGKILL)
+				}
+				err = <-wait
+				goto done
+			}
+		} else {
+			select {
+			case <-poll.C:
+				if syscall.Kill(group, 0) != nil {
+					goto done
+				}
+			case <-grace.C:
+				if syscall.Kill(group, 0) == nil {
+					syscall.Kill(group, syscall.SIGKILL)
+				}
+				goto done
 			}
 		}
-	case <-grace.C:
-		syscall.Kill(group, syscall.SIGKILL)
-		err = <-wait
 	}
-	if exit, ok := err.(*exec.ExitError); ok {
-		switch exit.Sys().(syscall.WaitStatus).Signal() {
-		case syscall.SIGTERM, syscall.SIGKILL:
-			return nil
+done:
+	if !alreadyDone {
+		if exit, ok := err.(*exec.ExitError); ok {
+			switch exit.Sys().(syscall.WaitStatus).Signal() {
+			case syscall.SIGTERM, syscall.SIGKILL:
+				return nil
+			}
 		}
 	}
 	return err

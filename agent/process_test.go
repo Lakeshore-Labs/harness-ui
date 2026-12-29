@@ -181,3 +181,27 @@ setsid sh -c 'echo "$1"; exec >/dev/null; read -r line <&3' sh '{"jsonrpc":"2.0"
 		t.Fatalf("got %v, want stderr timeout", err)
 	}
 }
+
+func TestProcessCrashSignalPreserved(t *testing.T) {
+	cmd := exec.Command("sh", "-c", initialize+"exec sleep 30")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	p, err := Start(ctx, cmd, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := syscall.Kill(cmd.Process.Pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-p.Agent.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("agent did not close after crash")
+	}
+	err = p.Close()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+		t.Fatalf("got %v, want SIGKILL ExitError preserved", err)
+	}
+}
