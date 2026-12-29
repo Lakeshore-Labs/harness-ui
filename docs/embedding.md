@@ -41,7 +41,11 @@ mux.Handle("/agent/", http.StripPrefix("/agent", server.Handler(
   `/threads/{id}` in your middleware, pass `server.Threads` (the caller's list, and recording new
   threads), and use `agent.Options.Open` (each session's own MCP servers and system prompt, with
   `agent.Elicit` answering those servers' questions in the thread). The harness owns the history
-  and the thread list (ACP `session/list` and `session/load`); harness-ui stores nothing. See
+  and the thread list (ACP `session/list` and `session/load`). harness-ui stores nothing.
+  If you keep the caller's thread IDs,
+  your `server.Threads.List` can return `a.ThreadsByID(ctx, ids)`. It keeps only matching summaries
+  and stops paging once it finds every ID. ACP has no ID filter on `session/list`, so a missing ID
+  requires reading every page. See
   [examples/host/README.md](../examples/host/README.md) for a complete multi-user host (it depends on Lakeshore Labs modules that are not public, so it builds only with access to them).
 - **Serving the demo web bundle:** `web.Handler` serves the embedded build gzipped (`statigz`): big
   files are compressed at build time and sent as they are to browsers that take gzip.
