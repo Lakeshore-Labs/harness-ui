@@ -490,20 +490,42 @@ type Summary struct {
 
 // Threads lists the harness's sessions in this agent's cwd (session/list, every page), newest first.
 func (a *Agent) Threads(ctx context.Context) ([]Summary, error) {
+	return a.threads(ctx, nil)
+}
+
+// ThreadsByID returns the threads from [Agent.Threads] whose IDs are in ids, newest first.
+// It requests pages of ACP session/list until it finds every ID or runs out of pages.
+// An empty slice needs no request. A missing ID requires every page.
+func (a *Agent) ThreadsByID(ctx context.Context, ids []string) ([]Summary, error) {
+	want := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	return a.threads(ctx, want)
+}
+
+// want holds the IDs still to find, or is nil for all threads.
+func (a *Agent) threads(ctx context.Context, want map[string]bool) ([]Summary, error) {
 	if a.caps.List == nil { // the agent lists no sessions (ACP sessionCapabilities.list)
 		return []Summary{}, nil
 	}
-	var sessions []acp.SessionInfo
+	out := []Summary{}
 	var cursor *string
 	seen := map[string]bool{}
-	for { // every page: the list is sorted here
-		// ponytail: the whole list per request; page the HTTP list too if hosts keep thousands of threads
+	for want == nil || len(want) > 0 {
 		cwd := a.cwd(ctx)
 		r, err := a.conn.ListSessions(ctx, acp.ListSessionsRequest{Cwd: &cwd, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
-		sessions = append(sessions, r.Sessions...)
+		for _, info := range r.Sessions {
+			id := string(info.SessionId)
+			if want != nil && !want[id] {
+				continue
+			}
+			delete(want, id)
+			out = append(out, summary(info))
+		}
 		if cursor = r.NextCursor; cursor == nil || *cursor == "" {
 			break
 		}
@@ -512,22 +534,24 @@ func (a *Agent) Threads(ctx context.Context) ([]Summary, error) {
 		}
 		seen[*cursor] = true
 	}
-	out := []Summary{}
-	for _, info := range sessions {
-		sum := Summary{ID: string(info.SessionId)}
-		if info.Title != nil {
-			sum.Title = *info.Title
-		}
-		if info.UpdatedAt != nil {
-			if t, err := time.Parse(time.RFC3339, *info.UpdatedAt); err == nil {
-				sum.UpdatedAt = float64(t.UnixMilli()) / 1000
-			}
-		}
-		sum.Running = a.Running(sum.ID)
-		out = append(out, sum)
+	for i := range out {
+		out[i].Running = a.Running(out[i].ID)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
 	return out, nil
+}
+
+func summary(info acp.SessionInfo) Summary {
+	sum := Summary{ID: string(info.SessionId)}
+	if info.Title != nil {
+		sum.Title = *info.Title
+	}
+	if info.UpdatedAt != nil {
+		if t, err := time.Parse(time.RFC3339, *info.UpdatedAt); err == nil {
+			sum.UpdatedAt = float64(t.UnixMilli()) / 1000
+		}
+	}
+	return sum
 }
 
 // Rename sets a thread's title (ACP session/set_title).
