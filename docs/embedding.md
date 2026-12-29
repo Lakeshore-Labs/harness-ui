@@ -28,6 +28,13 @@ mux.Handle("/agent/", http.StripPrefix("/agent", server.Handler(
 )))
 ```
 
+On Unix, if you have an unstarted `*exec.Cmd`, use `p, err := agent.Start(ctx, cmd, opts)`
+and serve `p.Agent`. Set the directory, environment and stderr on the command as needed.
+`Start` sets up stdio and a process group. The handshake follows `ctx` (pass
+`context.WithTimeout` to bound slow handshakes). Call `p.Close()` to stop the group
+and reap the command, even if `p.Agent.Done()` has already closed. Use `agent.New` for
+a stream you manage yourself.
+
 - **Plain AG-UI endpoint:** For any other AG-UI client (`HttpAgent`, CopilotKit), mount
   `server.AGUI(resolve)` at a path of your choosing. Its runs stop when the client leaves and name
   their thread in the body, so a host that checks ownership by path leaves it out.

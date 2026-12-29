@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"syscall"
@@ -31,22 +30,23 @@ func All() []Adapter {
 }
 
 type Process struct {
-	Agent *agent.Agent
-	cmd   *exec.Cmd
-	stop  context.CancelFunc
+	Agent   *agent.Agent
+	process *agent.Process
+	stop    func() bool
 }
 
 // Wait waits for the ACP connection to close and reaps the adapter.
 func (p *Process) Wait() error {
 	<-p.Agent.Done()
 	p.stop()
-	return p.cmd.Wait()
+	return p.process.Close()
 }
 
 // Start returns after the ACP handshake. The caller must call Wait once after a successful start.
 func (a Adapter) Start(hostCtx context.Context, dir string, opts agent.Options) (*Process, error) {
-	command := func(ctx context.Context, extra []string) *exec.Cmd {
-		args := append(append([]string{}, a.Command[1:]...), extra...)
+	opts.CwdFor, opts.Cwd = nil, dir
+	opts.TerminalLogin = func(ctx context.Context, m acp.AuthMethodTerminalInline) *exec.Cmd {
+		args := append(append([]string{}, a.Command[1:]...), m.Args...)
 		cmd := exec.CommandContext(ctx, a.Command[0], args...)
 		cmd.Dir = dir
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -57,47 +57,20 @@ func (a Adapter) Start(hostCtx context.Context, dir string, opts agent.Options) 
 			}
 			return err
 		}
-		return cmd
-	}
-	opts.CwdFor, opts.Cwd = nil, dir
-	opts.TerminalLogin = func(ctx context.Context, m acp.AuthMethodTerminalInline) *exec.Cmd {
-		cmd := command(ctx, m.Args)
 		cmd.Env = os.Environ()
 		for k, v := range m.Env {
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
 		return cmd
 	}
-	child, stop := context.WithCancel(hostCtx)
-	cmd := command(child, nil)
-	cmd.Stderr = os.Stderr
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		stop()
-		return nil, err
-	}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		stop()
-		in.Close()
-		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
-		stop()
-		in.Close()
-		out.Close()
-		return nil, err
-	}
-	initCtx, cancel := context.WithTimeout(child, 30*time.Second)
+	cmd := exec.Command(a.Command[0], a.Command[1:]...)
+	cmd.Dir, cmd.Stderr = dir, os.Stderr
+	initCtx, cancel := context.WithTimeout(hostCtx, 30*time.Second)
 	defer cancel()
-	connected, err := agent.New(initCtx, struct {
-		io.Reader
-		io.Writer
-	}{out, in}, opts)
+	p, err := agent.Start(initCtx, cmd, opts)
 	if err != nil {
-		stop()
-		cmd.Wait()
 		return nil, fmt.Errorf("initialize %s: %w", a.Name, err)
 	}
-	return &Process{Agent: connected, cmd: cmd, stop: stop}, nil
+	stop := context.AfterFunc(hostCtx, func() { p.Close() })
+	return &Process{Agent: p.Agent, process: p, stop: stop}, nil
 }

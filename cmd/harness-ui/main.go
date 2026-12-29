@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -84,6 +85,12 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	addr := flag.String("addr", ":8100", "listen address")
 	aguiPath := flag.String("agui", "/agent", "the path of the plain AG-UI endpoint, for any AG-UI client (POST a RunAgentInput)")
 	cwd := flag.String("cwd", ".", "agent working directory")
@@ -113,11 +120,13 @@ func main() {
 	flag.Parse()
 	dir, err := filepath.Abs(*cwd) // ACP wants an absolute cwd
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	stream, err := harness(flag.Args())
-	if err != nil {
-		log.Fatal(err)
+	if flag.NArg() == 0 {
+		return fmt.Errorf("give an ACP agent's command: harness-ui [flags] -- <command> [args] (README lists the harnesses')")
+	}
+	if !strings.HasPrefix(*aguiPath, "/") {
+		return fmt.Errorf("-agui %q: a path starting with /", *aguiPath)
 	}
 	opts := options(dir, mcpServers, *app, *local)
 	opts.TerminalLogin = func(ctx context.Context, m acp.AuthMethodTerminalInline) *exec.Cmd {
@@ -133,7 +142,7 @@ func main() {
 		return cmd
 	}
 	if opts.SystemPrompt, err = systemPrompt(*system, *systemFile); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	var a *agent.Agent
 	if open := servers(served, os.Getenv("MCP_SERVE_TOKEN")); open != nil {
@@ -144,19 +153,21 @@ func main() {
 			return open(ctx, id)
 		}
 	}
-	a, err = agent.New(context.Background(), stream, opts)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	cmd := exec.Command(flag.Arg(0), flag.Args()[1:]...)
+	cmd.Stderr = os.Stderr
+	process, err := agent.Start(ctx, cmd, opts)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
+	defer process.Close()
+	a = process.Agent
 	if *auth != "" {
-		if _, err := a.Conn().Authenticate(context.Background(), acp.AuthenticateRequest{MethodId: acp.AuthMethodId(*auth)}); err != nil {
-			log.Fatal(err)
+		if _, err := a.Conn().Authenticate(ctx, acp.AuthenticateRequest{MethodId: acp.AuthMethodId(*auth)}); err != nil {
+			return err
 		}
 	}
-	go func() {
-		<-a.Done()
-		log.Fatal("agent exited")
-	}()
 
 	resolve := func(*http.Request) (*agent.Agent, error) { return a, nil }
 	api := http.NewServeMux()
@@ -164,9 +175,6 @@ func main() {
 	api.HandleFunc("GET /health", func(http.ResponseWriter, *http.Request) {})
 	mux := http.NewServeMux()
 	mux.Handle("/agent/", http.StripPrefix("/agent", api)) // where the UI looks for its agent
-	if !strings.HasPrefix(*aguiPath, "/") {
-		log.Fatalf("-agui %q: a path starting with /", *aguiPath)
-	}
 	mux.Handle("/", web.Handler())
 	if _, err := fs.Stat(web.Dist(), "index.html"); err != nil {
 		log.Print("the UI is not built in (make build); the agent's routes are under /agent")
@@ -181,7 +189,7 @@ func main() {
 	// MCP app views load in basic-host's sandbox proxy page at sandbox.<this host>: an origin of its
 	// own, all MCP Apps asks of it, on this one server; the UI derives its address.
 	agui, views := server.AGUI(resolve), sandbox.Handler()
-	log.Fatal(http.ListenAndServe(*addr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := &http.Server{Addr: *addr, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.Host, "sandbox.") {
 			views.ServeHTTP(w, r)
 			return
@@ -191,5 +199,16 @@ func main() {
 			return
 		}
 		mux.ServeHTTP(w, r)
-	})))
+	})}
+	defer srv.Close()
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-a.Done():
+		return fmt.Errorf("agent exited")
+	case err := <-failed:
+		return err
+	}
 }
