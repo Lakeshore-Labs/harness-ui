@@ -15,7 +15,11 @@ the same chat as a sidebar, as a modal and as the orb (`@harness-ui/orb`) in a p
 shows two chats on the page, each its own `AgentProvider` and its own orb, in its own corner;
 `?url2=` points the second at another harness.
 
+Before running `go test ./...` or `make test` in a fresh checkout, install the workspace packages
+for `TestClientReplay` (`pnpm install` above) and the separate dependencies in `traffic/` for `TestReplay`.
+
 ```sh
+npm ci --prefix traffic
 make test                                             # Go tests, typecheck, lint, package tests, and browser checks
 ```
 

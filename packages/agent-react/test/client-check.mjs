@@ -33,6 +33,7 @@ globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(Date.now()), 0)
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id)
 
 const { createElement } = await import("react")
+const { flushSync } = await import("react-dom")
 const { createRoot } = await import("react-dom/client")
 const { AssistantRuntimeProvider, AuiConfig, Tools } = await import("@assistant-ui/react")
 const here = dirname(fileURLToPath(import.meta.url))
@@ -73,10 +74,8 @@ const readBy = (id, t) => rows.filter((r) => r.id === id && r.dir === "res" && r
 // The page's tools, each answering as the page did (its recorded result); running one the page
 // never answered is a failure.
 const runs = reqs.filter(isRun).map(body)
-const tools = new Map()
 const results = new Map() // tool call id -> the page's result
 for (const b of runs) {
-  for (const t of b.tools ?? []) tools.set(t.name, t)
   for (const m of b.messages ?? []) if (m.role === "tool") results.set(m.toolCallId, m.content)
 }
 const executed = new Map() // tool call id -> times run
@@ -88,8 +87,8 @@ const recordedId = (id) => {
   return k < 0 || !recordedRuns[k] ? id : recordedRuns[k] + id.slice(runIds[k].length)
 }
 const withoutExecute = (kit) => Object.fromEntries(Object.entries(kit).map(([n, { execute, ...t }]) => (void execute, [n, t])))
-const toolkit = Object.fromEntries(
-  [...tools.values()].map((t) => [
+const toolkit = (tools = []) => Object.fromEntries(
+  tools.map((t) => [
     t.name,
     {
       description: t.description,
@@ -196,10 +195,10 @@ const counting = async (input, init) => {
   return new Response(a, { status: res.status, statusText: res.statusText, headers: res.headers })
 }
 
-async function mount(threadId, kit = toolkit) {
+async function mount(threadId, kit) {
   const host = {}
   const snapshots = []
-  function App() {
+  function App({ kit }) {
     const agent = useAgentRuntime({ url: base, threadId, toolkit: kit, fetch: counting })
     host.agent = agent
     host.runtime = agent.runtime
@@ -214,7 +213,7 @@ async function mount(threadId, kit = toolkit) {
     return null
   }
   const root = createRoot(dom.window.document.createElement("div"))
-  root.render(createElement(App))
+  root.render(createElement(App, { kit }))
   await tick(20)
   const record = () => snapshots.push(shape(host.runtime.thread.getState().messages))
   const unsubscribe = host.runtime.thread.subscribe(record)
@@ -222,6 +221,9 @@ async function mount(threadId, kit = toolkit) {
   return {
     host,
     snapshots,
+    setToolkit(kit) {
+      flushSync(() => root.render(createElement(App, { kit })))
+    },
     // Until nothing changes for a while and no run is going, within 20 s: a run that never ends fails.
     async settle(what = "the thread") {
       const end = Date.now() + 20000
@@ -262,7 +264,9 @@ const trace = () =>
 // The page's first thread: the one it opened (a read), or a new one.
 const first = reqs.find((q) => isRun(q) || /^\/threads\/[^/]+$/.test(q.path))
 const opened = first && !isRun(first) ? threadOf(first) : undefined
-let client = await mount(opened, MODE === "reload-mid-turn" ? withoutExecute(toolkit) : toolkit)
+let tools = runs[0]?.tools
+let kit = toolkit(tools)
+let client = await mount(opened, MODE === "reload-mid-turn" ? withoutExecute(kit) : kit)
 if (opened) await until(() => read.has(opened), `the opened thread ${opened} to load`) // its first read loads its session
 let reloaded = MODE !== "reload-mid-turn"
 await client.settle()
@@ -275,6 +279,13 @@ for (const [k, q] of reqs.entries()) {
   const later = reqs.slice(k + 1)
   if (isRun(q)) {
     const b = body(q)
+    // Offer tools when the page did. In claude-27, adding update_artifact on the second
+    // turn is what triggers the MCP tools/list_changed the recorded agent waits for.
+    if (JSON.stringify(b.tools) !== JSON.stringify(tools)) {
+      tools = b.tools
+      kit = toolkit(tools)
+      client.setToolkit(kit)
+    }
     if (b.threadId && thread() && b.threadId !== thread()) await rt.threads.switchToThread(b.threadId)
     for (const o of b.state?.configOptions ?? []) {
       const now = client.host.state?.configOptions?.find((c) => c.id === o.id)
@@ -312,7 +323,7 @@ for (const [k, q] of reqs.entries()) {
       await until(() => lastRun.stream.done, "the first run's stream to end")
       const id = thread()
       client.unmount()
-      client = await mount(id)
+      client = await mount(id, kit)
       reloaded = true
       await client.settle()
       break // the recording goes on with the tool's result, which a reopened page does not send
@@ -366,7 +377,7 @@ client.unmount()
 for (const p of stableIds(client.snapshots, label)) failures.push(`stable ids: ${p}`)
 
 if (threadId) {
-  const reopened = await mount(threadId)
+  const reopened = await mount(threadId, kit)
   await reopened.settle()
   const reloaded = reopened.snapshots.at(-1) ?? []
   reopened.unmount()

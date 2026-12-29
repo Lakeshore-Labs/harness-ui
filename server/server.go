@@ -55,7 +55,8 @@ func Handler(resolve func(*http.Request) (*agent.Agent, error), threads Threads)
 			if threads.Allow != nil {
 				ok, err := threads.Allow(r.Context(), r.PathValue("id"))
 				if err != nil {
-					return err
+					http.Error(w, err.Error(), http.StatusServiceUnavailable)
+					return nil
 				}
 				if !ok {
 					return ErrForbidden
@@ -110,9 +111,15 @@ func AGUI(resolve func(*http.Request) (*agent.Agent, error)) http.Handler {
 func serve(resolve func(*http.Request) (*agent.Agent, error), f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		a, err := resolve(r)
-		if err == nil {
-			err = f(a, w, r)
+		if err != nil {
+			code := http.StatusServiceUnavailable
+			if errors.Is(err, ErrForbidden) {
+				code = http.StatusForbidden
+			}
+			http.Error(w, err.Error(), code)
+			return
 		}
+		err = f(a, w, r)
 		if e := (*acp.RequestError)(nil); agent.AuthRequired(err) && errors.As(err, &e) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)

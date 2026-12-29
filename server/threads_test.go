@@ -3,7 +3,7 @@ package server_test
 import (
 	"context"
 	"errors"
-	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,6 +53,18 @@ func (f *closingAgent) CloseSession(_ context.Context, r acp.CloseSessionRequest
 	return acp.CloseSessionResponse{}, nil
 }
 
+func (f *closingAgent) connect(t *testing.T) *agent.Agent {
+	t.Helper()
+	client, harness := net.Pipe()
+	t.Cleanup(func() { client.Close(); harness.Close() })
+	acp.NewAgentSideConnection(f, harness, harness)
+	a, err := agent.New(t.Context(), client, agent.Options{Cwd: "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
 // The host's Threads: GET /threads is its list; a new thread is recorded with it, and one it
 // refuses is deleted (closed, by an agent that can't delete) and the request fails.
 func TestThreads(t *testing.T) {
@@ -63,16 +75,7 @@ func TestThreads(t *testing.T) {
 
 func testThreads(t *testing.T, canDelete bool) {
 	fake := &closingAgent{canDelete: canDelete}
-	clientIn, agentOut := io.Pipe()
-	agentIn, clientOut := io.Pipe()
-	acp.NewAgentSideConnection(fake, agentOut, agentIn)
-	a, err := agent.New(context.Background(), struct {
-		io.Reader
-		io.Writer
-	}{clientIn, clientOut}, agent.Options{Cwd: "/"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := fake.connect(t)
 	var created, forgot []string
 	refuse, forgetFails := false, false
 	h := server.Handler(func(*http.Request) (*agent.Agent, error) { return a, nil }, server.Threads{
@@ -111,7 +114,6 @@ func testThreads(t *testing.T, canDelete bool) {
 		t.Errorf("POST /threads the host refused = %d, want an error", code)
 	}
 	fake.mu.Lock()
-	defer fake.mu.Unlock()
 	gone := fake.closed
 	if canDelete {
 		gone = fake.deleted
@@ -134,21 +136,28 @@ func testThreads(t *testing.T, canDelete bool) {
 			t.Errorf("delete %v, forget fails %v: DELETE = %d, forgot %v; want %d, %q", canDelete, fails, code, forgot, want, wantForgot)
 		}
 	}
-	fake.mu.Lock()
+}
+
+func TestResolveError(t *testing.T) {
+	for _, tt := range []struct {
+		err  error
+		want int
+	}{
+		{server.ErrForbidden, http.StatusForbidden},
+		{agent.ErrUnknownThread, http.StatusServiceUnavailable},
+	} {
+		h := server.Handler(func(*http.Request) (*agent.Agent, error) { return nil, tt.err }, server.Threads{})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/threads", nil))
+		if w.Code != tt.want {
+			t.Errorf("resolve error %v = %d, want %d", tt.err, w.Code, tt.want)
+		}
+	}
 }
 
 func TestThreadsAllow(t *testing.T) {
 	fake := &closingAgent{canDelete: true}
-	clientIn, agentOut := io.Pipe()
-	agentIn, clientOut := io.Pipe()
-	acp.NewAgentSideConnection(fake, agentOut, agentIn)
-	a, err := agent.New(context.Background(), struct {
-		io.Reader
-		io.Writer
-	}{clientIn, clientOut}, agent.Options{Cwd: "/"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := fake.connect(t)
 
 	var (
 		allowErr error
@@ -208,10 +217,12 @@ func TestThreadsAllow(t *testing.T) {
 	}
 
 	// An error from Allow answers 503 (never 403).
-	allowErr = errors.New("db down")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/threads/mine", nil))
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("Allow error = %d, want 503", w.Code)
+	for _, err := range []error{errors.New("db down"), server.ErrForbidden, agent.ErrUnknownThread} {
+		allowErr = err
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/threads/mine", nil))
+		if w.Code != http.StatusServiceUnavailable {
+			t.Errorf("Allow error %v = %d, want 503", err, w.Code)
+		}
 	}
 }

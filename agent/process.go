@@ -104,48 +104,26 @@ func (p *Process) stop(connected bool) error {
 	// Signal before Wait can release the leader's PID for reuse.
 	group := -p.cmd.Process.Pid
 	syscall.Kill(group, syscall.SIGTERM)
-	grace := time.NewTimer(time.Second)
-	defer grace.Stop()
-	poll := time.NewTicker(20 * time.Millisecond)
-	defer poll.Stop()
-
+	grace := time.After(time.Second)
 	wait := make(chan error, 1)
 	go func() { wait <- p.cmd.Wait() }()
 
-	// Track whether the process group is gone so a slow WaitDelay on non-file
-	// Stderr cannot trigger a late SIGKILL against a recycled PGID.
 	var err error
-	for {
-		select {
-		case err = <-wait:
-			wait = nil
-			if syscall.Kill(group, 0) != nil {
-				goto done
-			}
-		case <-poll.C:
-			if syscall.Kill(group, 0) != nil {
-				if wait != nil {
-					err = <-wait
-				}
-				goto done
-			}
-		case <-grace.C:
-			if syscall.Kill(group, 0) == nil {
-				syscall.Kill(group, syscall.SIGKILL)
-			}
-			if wait != nil {
-				err = <-wait
-			}
-			goto done
+	select {
+	case err = <-wait:
+		// Wait reaps only the leader. Give any surviving children the same grace period.
+		if syscall.Kill(group, 0) == nil {
+			<-grace
+			syscall.Kill(group, syscall.SIGKILL)
 		}
+	case <-grace:
+		syscall.Kill(group, syscall.SIGKILL)
+		err = <-wait
 	}
-done:
-	if connected {
-		if exit, ok := err.(*exec.ExitError); ok {
-			switch exit.Sys().(syscall.WaitStatus).Signal() {
-			case syscall.SIGTERM, syscall.SIGKILL:
-				return nil
-			}
+	if exit, ok := err.(*exec.ExitError); connected && ok {
+		switch exit.Sys().(syscall.WaitStatus).Signal() {
+		case syscall.SIGTERM, syscall.SIGKILL:
+			return nil
 		}
 	}
 	return err
