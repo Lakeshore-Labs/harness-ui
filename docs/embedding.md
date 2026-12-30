@@ -170,8 +170,14 @@ agent's). It runs only in pages of the origins you give it,
 `sandbox.Handler("https://app.example.com")` (none: `http://localhost` and `127.0.0.1`). A host may start
 with `*.` (`"https://*.apps.example.com"`): every subdomain of the rest, as CSP's frame-ancestors matches it. The UI
 loads it from `mcpAppsSandboxUrl` as given; for an origin per thread, server or app, pass a function
-of the view that returns its URL. A view's own tools (MCP Apps, "App-Provided Tools") are the agent's while
-it is shown.
+of the view that returns its URL.
+
+For a chat view that advertises tools, Harness UI uses MCPbox's `watchAppTools` to follow
+[app-provided tools](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#app-provided-tools)
+while the view is open. Harness UI names them `app_<name>`, marks their output as untrusted,
+and calls the SDK's `AppBridge.callTool` with the view's signal and a 45-second timeout.
+The names and timeout are Harness UI conventions. A host using `useAppBridgeTools` already
+has the watcher and should leave the bridge's list-change handler to the hook.
 
 A view's requests to its server go to the thread's route, `POST /threads/{id}/mcp-apps`, unless the
 host has its own MCP client for that server: `mcpAppsClient={({ serverId, threadId }) => client}`

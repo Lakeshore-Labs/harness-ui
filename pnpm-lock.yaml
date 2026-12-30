@@ -356,8 +356,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       '@lakeshore-labs/mcpbox':
-        specifier: git+https://github.com/Lakeshore-Labs/mcpbox.git#a03b3f65b66b6ebbff8a56e52afc230b037bd09c
-        version: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)
+        specifier: git+https://github.com/Lakeshore-Labs/mcpbox.git#09447a627445b6c1d431eb0d41dc6f3585ae07b4
+        version: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/09447a627445b6c1d431eb0d41dc6f3585ae07b4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1436,8 +1436,8 @@ packages:
       '@modelcontextprotocol/client':
         optional: true
 
-  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c':
-    resolution: {gitHosted: true, integrity: sha512-fkcmdJb9pij+hlAgt22rrukS1pQqUJr0m/gdmjftoZr9sxkde1XfGTX+XiWXy3czZbLsM2YgnpPJfsAEXDfMzw==, tarball: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c}
+  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/09447a627445b6c1d431eb0d41dc6f3585ae07b4':
+    resolution: {gitHosted: true, integrity: sha512-f77KVnEzuwlMm5kU+nRjsPyz8gTeEDkouhmuWzN5LOLdm+nVjyxZbHANyC6wTTbzEtuxR+dBYprbwsMfwhuEYg==, tarball: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/09447a627445b6c1d431eb0d41dc6f3585ae07b4}
     version: 0.1.0
     peerDependencies:
       '@modelcontextprotocol/client': ^2.3.0
@@ -6716,7 +6716,7 @@ snapshots:
       - use-sync-external-store
       - zod
 
-  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)':
+  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/09447a627445b6c1d431eb0d41dc6f3585ae07b4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
