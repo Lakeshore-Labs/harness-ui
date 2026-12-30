@@ -50,6 +50,7 @@
   "devDependencies": {
     "@eslint/js": "^10",
     "@harness-ui/react": "workspace:*",
+    "@lakeshore-labs/mcp-apps": "workspace:*",
     "@tailwindcss/vite": "^4",
     "@turbo/gen": "^2.11.13",
     "@types/node": "^24",
@@ -84,6 +85,7 @@
   },
   "peerDependencies": {
     "@harness-ui/react": "*",
+    "@lakeshore-labs/mcp-apps": "*",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",

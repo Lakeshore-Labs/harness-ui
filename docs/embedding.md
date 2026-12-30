@@ -60,14 +60,15 @@ a stream you manage yourself.
 
 ## React packages
 
-The page side is two React packages, `@harness-ui/react` (the AG-UI client hook) and
-`@harness-ui/ui` (the components). They ship TypeScript source for your bundler (Vite, React 19,
-Tailwind 4) and take React as a peer, so your app's own React is the one used. They aren't on
-npm: depend on both from this repo, pinned to a commit:
+The page uses `@harness-ui/react` for the AG-UI client hook, `@harness-ui/ui` for the
+components and [`@lakeshore-labs/mcp-apps`](../packages/mcp-apps/README.md) for MCP App
+views. These packages ship TypeScript source for your bundler and share the host's
+React 19. Pin all three to the same commit.
 
 ```json
 "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/agent-react",
-"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui"
+"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui",
+"@lakeshore-labs/mcp-apps": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/mcp-apps"
 ```
 
 ```css
