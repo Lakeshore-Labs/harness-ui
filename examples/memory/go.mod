@@ -14,6 +14,7 @@ require (
 )
 
 require (
+	github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/ncruces/go-sqlite3 v0.38.0 // indirect

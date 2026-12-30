@@ -13,7 +13,7 @@
 // (mcpAppsClient), through that client: the bridge is made with it (AppBridge's first argument)
 // and the SDK forwards the view's requests to the server itself (AppBridge.connect). The SDK
 // leaves MCP Apps' visibility rule to the host, so a tool whose _meta.ui.visibility leaves out
-// "app" is refused here, as the route refuses it (forApps, server/mcpapps.go). The app is told its
+// "app" is refused here, as the route refuses it (server/mcpapps.go). The app is told its
 // mode, size, theme, locale and time zone as the MCP Apps host context, and the tool it was called
 // for (toolInfo: the tool as its server lists it). A beside-the-thread pane is "fullscreen", as
 // claude.ai reports its own pane.
@@ -23,7 +23,7 @@
 // A view's own tools (MCP Apps, "App-Provided Tools") are the agent's, app_<name>, while it is shown
 // (useAppBridgeTools).
 import { type Toolkit, type ToolCallMessagePart, useAui } from "@assistant-ui/react"
-import { connectFrame, readApp, type AppResource as Resource } from "@lakeshore-labs/mcp-apps"
+import { connectFrame, readApp, type AppResource as Resource } from "@lakeshore-labs/mcpbox"
 import type { Client } from "@modelcontextprotocol/client"
 import { AppBridge, type McpUiHostContext } from "@modelcontextprotocol/ext-apps/app-bridge"
 import { Maximize2Icon, PanelRightIcon } from "lucide-react"

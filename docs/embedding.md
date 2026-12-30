@@ -60,15 +60,14 @@ a stream you manage yourself.
 
 ## React packages
 
-The page uses `@harness-ui/react` for the AG-UI client hook, `@harness-ui/ui` for the
-components and [`@lakeshore-labs/mcp-apps`](../packages/mcp-apps/README.md) for MCP App
-views. These packages ship TypeScript source for your bundler and share the host's
-React 19. Pin all three to the same commit.
+The page side is two React packages, `@harness-ui/react` (the AG-UI client hook) and
+`@harness-ui/ui` (the components). They ship TypeScript source for your bundler (Vite, React 19,
+Tailwind 4) and take React as a peer, so your app's own React is the one used. They aren't on
+npm: depend on both from this repo, pinned to a commit:
 
 ```json
 "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/agent-react",
-"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui",
-"@lakeshore-labs/mcp-apps": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/mcp-apps"
+"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui"
 ```
 
 ```css
@@ -156,6 +155,10 @@ function ModelAndContext() {
 ```
 
 ## MCP Apps & iframe page tools
+
+[MCPbox](https://github.com/Lakeshore-Labs/mcpbox) supplies the shared view host and sandbox.
+The existing `sandbox.Handler` import still works. New hosts can import
+`github.com/Lakeshore-Labs/mcpbox/sandbox` directly.
 
 MCP apps (`mcpApps`) run as the ext-apps SDK's basic-host runs them: each view in the SDK's
 `AppBridge`, in a frame of a sandbox proxy page on an origin other than the page's, which the host

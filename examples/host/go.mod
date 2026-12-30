@@ -44,6 +44,7 @@ require (
 	github.com/Lakeshore-Labs/gbash/contrib/jq v0.0.42 // indirect
 	github.com/Lakeshore-Labs/gbash/contrib/sqlite3 v0.0.42 // indirect
 	github.com/Lakeshore-Labs/gbash/contrib/yq v0.0.42 // indirect
+	github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b // indirect
 	github.com/Max-Sum/base32768 v0.0.0-20230304063302-18e6ce5945fd // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/a8m/envsubst v1.4.3 // indirect

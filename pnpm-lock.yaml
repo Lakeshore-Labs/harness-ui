@@ -268,30 +268,6 @@ importers:
         specifier: ^8.73.0
         version: 8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)
 
-  packages/mcp-apps:
-    devDependencies:
-      '@modelcontextprotocol/client':
-        specifier: 2.4.0
-        version: 2.4.0
-      '@modelcontextprotocol/core':
-        specifier: 2.4.0
-        version: 2.4.0
-      '@modelcontextprotocol/ext-apps':
-        specifier: 2.0.4
-        version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
-      '@types/react':
-        specifier: ^19.2.0
-        version: 19.3.0
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      typescript:
-        specifier: ~6.0.2
-        version: 6.0.3
-      zod:
-        specifier: ^4.2.0
-        version: 4.6.7
-
   packages/orb:
     dependencies:
       '@floating-ui/react-dom':
@@ -379,6 +355,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
+      '@lakeshore-labs/mcpbox':
+        specifier: git+https://github.com/Lakeshore-Labs/mcpbox.git#a03b3f65b66b6ebbff8a56e52afc230b037bd09c
+        version: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
@@ -476,9 +455,6 @@ importers:
       '@harness-ui/react':
         specifier: workspace:*
         version: link:../agent-react
-      '@lakeshore-labs/mcp-apps':
-        specifier: workspace:*
-        version: link:../mcp-apps
       '@tailwindcss/vite':
         specifier: ^4
         version: 4.3.5(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1458,6 +1434,17 @@ packages:
       react-dom: ^19.2
     peerDependenciesMeta:
       '@modelcontextprotocol/client':
+        optional: true
+
+  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c':
+    resolution: {gitHosted: true, integrity: sha512-fkcmdJb9pij+hlAgt22rrukS1pQqUJr0m/gdmjftoZr9sxkde1XfGTX+XiWXy3czZbLsM2YgnpPJfsAEXDfMzw==, tarball: https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c}
+    version: 0.1.0
+    peerDependencies:
+      '@modelcontextprotocol/client': ^2.3.0
+      '@modelcontextprotocol/ext-apps': ^2.0.4
+      react: ^19.2.0
+    peerDependenciesMeta:
+      react:
         optional: true
 
   '@livekit/mutex@1.1.1':
@@ -6728,6 +6715,13 @@ snapshots:
       - remix
       - use-sync-external-store
       - zod
+
+  '@lakeshore-labs/mcpbox@https://codeload.github.com/Lakeshore-Labs/mcpbox/tar.gz/a03b3f65b66b6ebbff8a56e52afc230b037bd09c(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(react@19.3.1)':
+    dependencies:
+      '@modelcontextprotocol/client': 2.4.0
+      '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+    optionalDependencies:
+      react: 19.3.1
 
   '@livekit/mutex@1.1.1': {}
 
