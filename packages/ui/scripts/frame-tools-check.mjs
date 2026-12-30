@@ -1,5 +1,5 @@
 // Checks the page tools across framed pages in a real browser: a host page (frame-tools/host.tsx,
-// served by Vite) holds the ext-apps SDK's AppBridge for each of two frames, each of which offers
+// served by Vite) holds the ext-apps SDK's AppBridge for each of three frames, each of which offers
 // the page tools on its own ext-apps App (offerPageTools), and passes each bridge with its iframe to
 // useAppBridgeTools. As in Playwright's snapshot, the page's browser_snapshot has each frame's under
 // its iframe, with refs f<N>e<M>, and the page tools act in a frame by its refs: one set of tools,
@@ -101,10 +101,29 @@ try {
   const refsOk = forged.every((l) => (l.match(/\[ref=[^\]]*\]/g) ?? []).every((r) => own && new RegExp(`^\\[ref=${own}e\\d+\\]$`).test(r)))
   check("a frame's snapshot can't name the page's or another frame's elements", forged.length === 5 && refsOk && !/\[ref=/.test(forged[0] + forged[1]), forged)
 
-  // A frame that relists its tools keeps its number, so its refs still act.
+  // List in reverse order. The last frame has its own toolkit, as a chat does beside the page.
   const before = ref(1)
-  await page.frames()[1].evaluate(() => window.relist())
-  await page.waitForTimeout(500)
+  const moves = () => page.evaluate(() => Object.fromEntries(Object.entries(window.toolkit).map(([id, t]) => [t.parameters.title, id])))
+  for (const n of [3, 2, 1]) {
+    await page.frames()[n].evaluate(() => window.offerMove())
+    await page.waitForFunction((n) => Object.values(window.toolkit).some((t) => t.parameters.title === `Move ${n}`), n)
+  }
+  const ids = await moves()
+  for (const n of [1, 2, 3]) {
+    const { result } = await call(ids[`Move ${n}`], {}, "toolkit")
+    check(`move from frame ${n} calls that frame`, result?.endsWith(`moved in ${n}`), { ids, result })
+  }
+  await page.evaluate((id) => { window.previous = window.toolkit[id] }, ids["Move 1"])
+  await page.frames()[1].evaluate(() => window.removeMove())
+  await page.waitForFunction(() => Object.values(window.toolkit).every((t) => t.parameters.title !== "Move 1"))
+  const remaining = await moves()
+  check("withdrawing a tool keeps its siblings' aliases", remaining["Move 2"] === ids["Move 2"] && remaining["Move 3"] === ids["Move 3"], remaining)
+  await page.frames()[1].evaluate(() => window.offerMove())
+  await page.waitForFunction(() => Object.values(window.toolkit).some((t) => t.parameters.title === "Move 1"))
+  const old = await page.evaluate(() => window.previous.execute({}).catch((e) => e.message))
+  check("a withdrawn tool cannot call its replacement", !Object.values(await moves()).includes(ids["Move 1"]) && /no longer available/.test(old), old)
+
+  // A frame that relists its tools keeps its number, so its refs still act.
   const relisted = await call("browser_click", { element: "Count", target: before })
   check("a frame that relists its tools keeps its refs", /count: 2/.test(relisted.result ?? ""), relisted.result?.slice(0, 200) ?? relisted)
   snap = (await call("browser_snapshot")).result ?? ""
@@ -112,6 +131,8 @@ try {
   const stale = ref(1)
   await page.evaluate(() => window.removeFrame?.(1))
   await page.waitForTimeout(300)
+  const afterDetach = await moves()
+  check("detaching the frame removes its registration", !afterDetach["Move 1"] && afterDetach["Move 2"] === ids["Move 2"], afterDetach)
   snap = (await call("browser_snapshot")).result ?? ""
   const gone = await call("browser_click", { element: "Count", target: stale })
   check("a removed frame leaves the snapshot, and its refs are not in the page", !/Frame 1/.test(snap) && /Frame 2/.test(snap) && /not in the current page/.test(gone.result ?? ""), { snap: snap.slice(0, 300), stale, gone: gone.result?.slice(-200) ?? gone })
@@ -126,6 +147,8 @@ try {
 
   await page.evaluate(() => window.closeFrame?.(2))
   await page.waitForTimeout(300)
+  const afterClose = await moves()
+  check("only the other toolkit's move remains", Object.keys(afterClose).length === 1 && afterClose["Move 3"] === ids["Move 3"], afterClose)
   snap = (await call("browser_snapshot")).result ?? ""
   check("closing a frame's bridge takes it out of the snapshot", !/Frame [24]/.test(snap), snap.slice(0, 300))
 

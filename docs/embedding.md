@@ -174,10 +174,17 @@ of the view that returns its URL.
 
 For a chat view that advertises tools, Harness UI uses MCPbox's `watchAppTools` to follow
 [app-provided tools](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#app-provided-tools)
-while the view is open. Harness UI names them `app_<name>`, marks their output as untrusted,
-and calls the SDK's `AppBridge.callTool` with the view's signal and a 45-second timeout.
-The names and timeout are Harness UI conventions. A host using `useAppBridgeTools` already
-has the watcher and should leave the bridge's list-change handler to the hook.
+while the view is open. A chat and a page frame can both offer `move`. Each gets its own
+`app_<uuid>` alias, following [MCPJam's per-app aliases](https://github.com/MCPJam/inspector/blob/main/widget-react/src/app-tools-registry.ts#L158-L190)
+and [VS Code's registration IDs](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostMcpAppToolsService.ts#L240-L277).
+Use the name from the current tool list. It stays stable through relists until the tool is
+withdrawn or the view closes. A new registration gets a new name. The title stays readable.
+Harness UI calls the SDK's `AppBridge.callTool` with the original name, the view's signal and
+a 45-second timeout. Output is marked untrusted. The alias format and timeout are host conventions.
+If a tool disappears during a run, `AgentProvider` uses [assistant-ui's disabled frontend
+tools](https://github.com/assistant-ui/assistant-ui/blob/main/packages/assistant-stream/src/core/tool/toolResultStream.ts#L110-L121)
+to answer late calls with an error. Only aliases from the latest AG-UI request need this fallback.
+It holds no bridge or handler and is absent from the next tool list.
 
 A view's requests to its server go to the thread's route, `POST /threads/{id}/mcp-apps`, unless the
 host has its own MCP client for that server: `mcpAppsClient={({ serverId, threadId }) => client}`
@@ -198,9 +205,10 @@ A page of your own in a frame can join the page tools the same way. In the frame
 `useAppBridgeTools([{ bridge, iframe }, ...])` (`@harness-ui/ui/components/app-bridge-tools`) into
 `AgentProvider`'s `toolkit`. As in Playwright's snapshot, each such frame is then part of the page:
 `browser_snapshot` has its snapshot under its iframe, with refs `f<N>e<M>`, and the same page tools
-act in it by those refs, so there is one set of tools however many frames there are. A frame's own
-app tools stay `app_<name>`. Whoever holds the bridges calls the hook once for them, and on a page with
-several chats its toolkit goes to each `AgentProvider`. A bridge has one host, so a second call on the
+act in it by those refs, so there is one set of tools however many frames there are. The hook watches
+each frame's other tools and assigns the same kind of aliases as the chat. Whoever holds the
+bridges calls the hook once and shares its toolkit with every `AgentProvider` on the page.
+A bridge has one host, so a second call on the
 same bridge fails: the SDK allows one handler per notification. These two exports need the optional peers
 `@modelcontextprotocol/ext-apps` and `@modelcontextprotocol/client` (which ext-apps requires);
 the others don't.

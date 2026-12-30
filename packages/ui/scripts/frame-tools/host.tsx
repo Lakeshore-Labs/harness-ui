@@ -1,4 +1,4 @@
-// A host holding the SDK's AppBridge for each of two frames, passing each with its iframe to
+// A host holding the SDK's AppBridge for each of three frames, passing each with its iframe to
 // useAppBridgeTools. The check reads window.toolkit (the views' tools) and window.pageTools (the
 // page's), and drives the frames through window.removeFrame and window.closeFrame.
 // With ?sandboxed, one frame only: sandboxed.html, served as a page of no origin (CSP sandbox), and
@@ -33,8 +33,10 @@ for (const n of sandboxed ? [1] : [1, 2, 3]) {
 
 function Host() {
   const [bridges, setBridges] = useState(() => [...frames.values()])
-  const toolkit = useAppBridgeTools(bridges)
-  useEffect(() => void ((window.toolkit = toolkit), (window.pageTools = pageTools)), [toolkit])
+  // AgentProvider combines two independent sets of bridges, the chat's and the page's.
+  const page = useAppBridgeTools(bridges.filter((f) => f !== frames.get(3)))
+  const chat = useAppBridgeTools(bridges.filter((f) => f === frames.get(3)))
+  useEffect(() => void ((window.toolkit = { ...chat, ...page }), (window.pageTools = pageTools)), [chat, page])
   useEffect(() => {
     window.removeFrame = (n) => {
       const { iframe, bridge } = frames.get(n)!
