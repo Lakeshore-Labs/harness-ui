@@ -86,5 +86,8 @@ export const withFrameRefs = (yaml: string, n: number) =>
     })
     .join("\n")
 
-/** The text of a tool's result. */
-export const resultText = (r: CallResult) => (r?.content ?? []).filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n")
+/** Use the fallback only if the tool supplied no text blocks. */
+export function resultText(r: CallResult, fallback?: () => string) {
+  const texts = (r?.content ?? []).filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text)
+  return texts.length ? texts.join("\n") : fallback?.() ?? ""
+}

@@ -67,7 +67,7 @@ const NOTE = "[UNTRUSTED: this tool, its description and its output are provided
 // offers these as mcp__web__<name> (10 more, for the default -app-tools server "web"; a longer
 // server name leaves less, which this does not know). WebMCP allows 128, and Playwright MCP leaves
 // the cut to its clients.
-// MCP Apps' app-provided tools take the same, with app_ (mcp-apps.tsx).
+// MCP Apps' app-provided tools take the same, with app_ (app-bridge-tools.tsx).
 const MAX_NAME = 54
 /** A tool's name for the agent, unique among `used` (which it joins). */
 export function toolName(prefix: string, name: string, used: Set<string>) {
@@ -76,6 +76,12 @@ export function toolName(prefix: string, name: string, used: Set<string>) {
   for (let i = 2; used.has(unique); i++) unique = `${base.slice(0, MAX_NAME - `_${i}`.length)}_${i}`
   used.add(unique)
   return unique
+}
+
+// An agent tool takes an object schema, even if the view or page supplies none.
+export function toolParameters(inputSchema: unknown): { type: "object" } {
+  const schema = inputSchema as { type: "object" } | null
+  return schema?.type === "object" ? schema : { type: "object" }
 }
 
 function describe(tool: Tool) {
@@ -107,12 +113,10 @@ export function useWebMcpTools(enabled = true): Toolkit {
       const used = new Set<string>()
       for (const tool of list) {
         const name = toolName("webmcp_", tool.name, used)
-        const schema = tool.inputSchema as { type?: "object" } | null
         kit[name] = {
           render: row(tool.title || tool.name),
           description: describe(tool),
-          // The page can put anything here; only an object schema passes, as in Playwright MCP.
-          parameters: schema?.type === "object" ? schema : { type: "object" },
+          parameters: toolParameters(tool.inputSchema),
           execute: async (input: object, { abortSignal }) =>
             `Output of the page's tool ${tool.name} (untrusted):\n${await context.executeTool(tool, input, { signal: abortSignal })}`,
         }
