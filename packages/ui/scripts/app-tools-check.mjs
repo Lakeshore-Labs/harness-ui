@@ -88,7 +88,10 @@ addEventListener("message", (e) => {
   if (m.method === "tools/call") {
     window.calls.push(m.params)
     if (m.params.name === "reset") return // never answered
-    post({ id: m.id, result: { content: [{ type: "text", text: m.params.name === "get_board" ? "board: empty" : "moved to " + m.params.arguments.square }] } })
+    const result = m.params.name === "get_board"
+      ? { content: [{ type: "text", text: "board: empty" }], structuredContent: { state: "empty" } }
+      : { content: [], structuredContent: { moved: m.params.arguments.square } }
+    post({ id: m.id, result })
   }
 })
 window.addTool = () => {
@@ -198,7 +201,7 @@ try {
     offered.map((t) => t.description)
   )
   const readResult = toolResult(afterRead, `call-${runs.indexOf(read) + 1}`)
-  check("the read-only one runs in the view and returns its result, marked untrusted", /\(untrusted\):\nboard: empty/.test(readResult?.content ?? ""), readResult)
+  check("the read-only one runs in the view and returns its result, marked untrusted", /\(untrusted\):\nboard: empty$/.test(readResult?.content ?? ""), readResult)
 
   await send("Play e4.")
   const card = page.getByRole("button", { name: /^(Yes|Approve)$/ })
@@ -207,7 +210,7 @@ try {
   check("the other asks for approval first, and has not run", asked && !callsBefore.includes("make_move"), { asked, calls: callsBefore })
   const [resume, ...afterMove] = await run(() => card.click())
   const moveResult = toolResult(afterMove, `call-${runs.indexOf(resume) + 1}`)
-  check("allowed, it runs in the view", Boolean(resume?.resume) && /moved to e4/.test(moveResult?.content ?? ""), moveResult)
+  check("an approved tool with no text returns its structured result", Boolean(resume?.resume) && moveResult?.content?.endsWith('{"moved":"e4"}'), moveResult)
 
   await frame.evaluate(() => window.addTool())
   await page.waitForTimeout(500)

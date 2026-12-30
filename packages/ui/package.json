@@ -16,7 +16,7 @@
     "@base-ui/react": "^1.9.0",
     "@floating-ui/dom": "^1.8.0",
     "@fontsource-variable/geist": "^5.3.0",
-    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#09447a627445b6c1d431eb0d41dc6f3585ae07b4",
+    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#6d370eca72c339aa5d193f8c35b77a9cf59a609d",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
