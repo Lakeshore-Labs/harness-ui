@@ -107,12 +107,53 @@ func restated(transcript []agui.Message) []events.Event {
 	return out
 }
 
-// snapshot is the transcript as AG-UI messages.
+// snapshot is the transcript as AG-UI messages, normalized for AG-UI's MessagesSnapshotEvent
+// validation: a client's tool message may omit content (a failed call carrying only error) or
+// carry content parts (an image screenshot, kept intact in the transcript for thread restore),
+// whereas AG-UI's Go SDK requires string content for tool, developer, system and reasoning
+// messages, string or input content parts for user messages, and a map for activities.
 func snapshot(transcript []agui.Message) []events.Message {
 	var out []events.Message
 	raw, _ := json.Marshal(transcript)
 	json.Unmarshal(raw, &out)
+	for i := range out {
+		m := &out[i]
+		switch m.Role {
+		case types.RoleTool, types.RoleDeveloper, types.RoleSystem, types.RoleReasoning:
+			if _, ok := m.ContentString(); !ok {
+				m.Content = contentString(m.Content)
+			}
+		case types.RoleUser:
+			if _, ok := m.ContentString(); !ok {
+				if _, ok := m.ContentInputContents(); !ok {
+					m.Content = contentString(m.Content)
+				}
+			}
+		case types.RoleAssistant:
+			if m.Content != nil {
+				if _, ok := m.ContentString(); !ok {
+					m.Content = contentString(m.Content)
+				}
+			}
+		case types.RoleActivity:
+			if _, ok := m.ContentActivity(); !ok {
+				m.Content = map[string]any{}
+			}
+		}
+	}
 	return out
+}
+
+// contentString encodes missing or non-string message content as a string for MESSAGES_SNAPSHOT:
+// nil becomes "", other values their JSON encoding.
+func contentString(v any) string {
+	if v == nil {
+		return ""
+	}
+	if b, err := json.Marshal(v); err == nil {
+		return string(b)
+	}
+	return fmt.Sprint(v)
 }
 
 // start begins a run: it answers the requests the input resumes, and prompts if it brings a
