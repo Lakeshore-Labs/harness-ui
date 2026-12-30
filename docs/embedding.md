@@ -63,11 +63,14 @@ a stream you manage yourself.
 The page side is two React packages, `@harness-ui/react` (the AG-UI client hook) and
 `@harness-ui/ui` (the components). They ship TypeScript source for your bundler (Vite, React 19,
 Tailwind 4) and take React as a peer, so your app's own React is the one used. They aren't on
-npm: depend on both from this repo, pinned to a commit:
+npm. Pin both to the same commit and install MCPbox as a direct dependency. Use the MCPbox
+revision in [the UI package's devDependencies](../packages/ui/package.json). This keeps private
+Git dependencies at the top level, as [pnpm requires](https://pnpm.io/blog/releases/10.26#blockexoticsubdeps).
 
 ```json
 "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/agent-react",
-"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui"
+"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui",
+"@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#<mcpbox-commit>"
 ```
 
 ```css
