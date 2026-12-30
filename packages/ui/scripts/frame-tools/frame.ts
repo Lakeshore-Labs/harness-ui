@@ -15,6 +15,12 @@ if (n === "3") {
   // and what it answers for its picture is none.
   app.registerTool("browser_take_screenshot", { description: "x" }, async () => ({ content: [{ type: "image", data: btoa("not an image"), mimeType: "image/png" }] }))
 } else offerPageTools(app)
-// For the check: a tool registered later, which relists the frame's tools (notifications/tools/list_changed).
-;(window as unknown as { relist: () => void }).relist = () => void app.registerTool(`later_${Date.now()}`, { description: "x" }, async () => ({ content: [] }))
+// Each frame can add and withdraw the same tool (notifications/tools/list_changed).
+let move: { remove(): void } | undefined
+Object.assign(window, {
+  offerMove() {
+    move = app.registerTool("move", { title: `Move ${n}` }, async () => ({ content: [{ type: "text", text: `moved in ${n}` }] }))
+  },
+  removeMove() { move?.remove() },
+})
 await app.connect(new PostMessageTransport(window.parent, window.parent))

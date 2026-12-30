@@ -5,6 +5,7 @@
 // too, its call took no arguments.
 // The check reads window.asked (each server the host was asked a client for) and window.served
 // (each request the stub server answered).
+import { useAssistantTool } from "@assistant-ui/react"
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client"
 import { createRoot } from "react-dom/client"
 import * as ui from "@harness-ui/ui" // by name below, so the thread draws without McpAppView too
@@ -74,6 +75,13 @@ async function connect() {
   return client
 }
 
+// Host tools can also begin with app_. A second registration for this name breaks the thread.
+const move = { toolName: "app_move", description: "Move in host", parameters: { type: "object" as const }, execute: async () => "host" }
+function HostTool() {
+  useAssistantTool(move)
+  return null
+}
+
 const root = createRoot(document.getElementById("root")!)
 if (params.has("outside"))
   root.render(
@@ -97,6 +105,7 @@ else
       }}
       pageTools={false}
     >
+      <HostTool />
       <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
         <ui.AgentThread />
       </div>

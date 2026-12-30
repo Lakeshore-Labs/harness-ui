@@ -20,8 +20,7 @@
 // What an app reports of its view (ui/update-model-context) is part of the app's context, which
 // every run sends (AG-UI context; runContext), as pageContext is: each live app's latest report,
 // which replaces its last (MCP Apps). It is dropped when the app's frame goes or the thread changes.
-// A view's own tools (MCP Apps, "App-Provided Tools") are the agent's, app_<name>, while it is shown
-// (useAppBridgeTools).
+// The agent can call a view's own tools (MCP Apps, "App-Provided Tools") while it is shown.
 import { type Toolkit, type ToolCallMessagePart, useAui } from "@assistant-ui/react"
 import { connectFrame, readApp, type AppResource as Resource } from "@lakeshore-labs/mcpbox"
 import type { Client } from "@modelcontextprotocol/client"
@@ -31,7 +30,7 @@ import { Artifact, ArtifactAction, ArtifactActions, ArtifactClose, ArtifactHeade
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { autoUpdate } from "@floating-ui/dom"
-import { useAppBridgeTools } from "@harness-ui/ui/components/app-bridge-tools"
+import { useAppTools } from "@harness-ui/ui/components/app-bridge-tools"
 import { Button } from "@harness-ui/ui/components/button"
 import { cn } from "@harness-ui/ui/lib/utils"
 
@@ -60,12 +59,11 @@ type McpApps = {
   client: (serverId: string) => Promise<Client | undefined> // the host's for the server; none: the route
   sandbox: (view: { serverId: string; resourceUri: string }) => URL | Error | undefined // the view's frame's page
   sandboxGiven: boolean // whether the page gave mcpAppsSandboxUrl
-  bridges: { add: (bridge: AppBridge) => void; remove: (bridge: AppBridge) => void }
+  register?: (bridge: AppBridge) => () => void // no agent in a standalone view
 }
 const McpAppsContext = createContext<McpApps | null>(null)
 const INLINE_MAX_HEIGHT = 5000 // containerDimensions.maxHeight inline, as Claude sends it; the frame itself is capped at 75vh (fit)
 const NO_TOOLS: Record<string, Tool[]> = {}
-const NO_BRIDGES = { add: () => {}, remove: () => {} }
 // The thread's scroll area, the apps' layer's home; a host's own thread marks its scroll area so too (the orb's).
 const VIEWPORT = '[data-slot="aui_thread-viewport"]'
 const HOST_INFO = { name: "harnessui", version: "0" }
@@ -93,8 +91,6 @@ function layerOf(viewport: HTMLElement | null | undefined) {
   return layer
 }
 
-/** The state of the thread's MCP apps, which its slot, pane and views share; the views' own tools,
- *  for AgentProvider's toolkit (setTools); and what the apps report, for each run (runContext). */
 /** Where MCP app views load (AgentProvider's mcpAppsSandboxUrl): the host's sandbox proxy page, or
  *  a function that picks one for each view. */
 export type McpAppsSandboxUrl = URL | string | ((view: { threadId: string; serverId: string; resourceUri: string }) => URL | string)
@@ -104,6 +100,7 @@ export type McpAppsSandboxUrl = URL | string | ((view: { threadId: string; serve
  *  route. Undefined: the route. Asked once per server in a thread; the host keeps and closes it. */
 export type McpAppsClient = (server: { serverId: string; threadId: string }) => Client | Promise<Client> | undefined
 
+/** The thread's MCP apps, their tools for AgentProvider (setTools) and their reports for each run (runContext). */
 export function useMcpApps(
   url: string | undefined,
   threadId: string | undefined,
@@ -195,10 +192,7 @@ export function useMcpApps(
   const report = useCallback((id: string, r: Report | undefined) => void (r ? reports.current.set(id, r) : reports.current.delete(id)), [])
   const runContext = useCallback(() => [...reports.current.values()], [])
 
-  // Every live view's bridge, whose views' tools are the agent's.
-  const [live, setLive] = useState<AppBridge[]>([])
-  const bridges = useMemo(() => ({ add: (b: AppBridge) => setLive((all) => [...all, b]), remove: (b: AppBridge) => setLive((all) => all.filter((x) => x !== b)) }), [])
-  const viewTools = useAppBridgeTools(live)
+  const { tools: viewTools, register } = useAppTools()
   useEffect(() => setTools(viewTools), [setTools, viewTools])
 
   // Where a view's frame loads: the host's sandbox, as given, or what its function picks for the view
@@ -216,8 +210,8 @@ export function useMcpApps(
     [threadId, sandboxUrl]
   )
   const value = useMemo<McpApps>(
-    () => ({ open, setOpen, paneMode, claimPane, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, bridges }),
-    [open, paneMode, claimPane, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, bridges]
+    () => ({ open, setOpen, paneMode, claimPane, pane, setPane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxGiven: sandboxUrl !== undefined, register }),
+    [open, paneMode, claimPane, pane, paneSize, widths, tools, load, setWidth, report, post, client, sandbox, sandboxUrl, register]
   )
   return { value, runContext }
 }
@@ -354,7 +348,7 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
   // initialized view, waiting up to a second for its answer (Claude's), then the frame goes.
   const [bridge, setBridge] = useState<AppBridge | null>(null)
   const [initialized, setInitialized] = useState(false)
-  const { bridges } = apps
+  const { register } = apps
   const resolved = uri ? apps.sandbox({ serverId: serverId ?? "", resourceUri: uri }) : undefined
   const sandboxHref = resolved instanceof URL ? resolved.href : undefined
   const sandboxError = resolved instanceof Error ? resolved.message : undefined
@@ -461,13 +455,13 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
     box.append(iframe)
     frame.current = iframe
     fit(iframe, now.current)
-    bridges.add(b)
+    const unregister = register?.(b)
     setBridge(b)
     return () => {
       live = false
       dispose()
       window.removeEventListener("message", stamp, true)
-      bridges.remove(b)
+      unregister?.()
       setBridge(null)
       setInitialized(false)
       if (frame.current === iframe) frame.current = null
@@ -479,7 +473,7 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
       if (ready) b.teardownResource({}, { timeout: 1000 }).catch(() => {}).finally(gone)
       else gone() // the spec: nothing to a view before it is initialized
     }
-  }, [id, serverId, bridges, box, resource, sandboxHref])
+  }, [id, serverId, register, box, resource, sandboxHref])
   // The host context as it changes, once the view has its first (goose).
   useEffect(() => {
     if (bridge && initialized) bridge.setHostContext(hostContext)
@@ -785,7 +779,6 @@ export function McpAppView({ app, input, toolName, client, sandboxUrl, className
         }
       },
       sandboxGiven: true,
-      bridges: NO_BRIDGES,
     }),
     [toolCallId, width, serverId, tools, clientOf, sandboxUrl]
   )

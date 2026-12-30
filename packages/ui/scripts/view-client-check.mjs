@@ -55,13 +55,17 @@ try {
   const page = await browser.newPage()
   page.on("pageerror", (e) => console.log("page error:", e.message))
   const routed = [] // every request to the thread's /mcp-apps route
+  let offered = []
   await page.route(`${origin}/agent/**`, (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname.slice("/agent".length)
     const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) })
     if (req.method() === "GET" && path === "/threads") return json([])
     if (req.method() === "POST" && path === "/threads") return json({ id: thread })
-    if (req.method() === "POST" && path === `/threads/${thread}/runs`) return route.fulfill({ contentType: "text/event-stream", body: recorded })
+    if (req.method() === "POST" && path === `/threads/${thread}/runs`) {
+      offered = req.postDataJSON().tools.map((t) => t.name)
+      return route.fulfill({ contentType: "text/event-stream", body: recorded })
+    }
     if (path.endsWith("/mcp-apps")) {
       routed.push(req.postDataJSON())
       if (req.postDataJSON().method === "tools/list") return json({ tools: [] })
@@ -75,6 +79,7 @@ try {
   await composer.fill("What time is it on the server?")
   await composer.press("Enter")
   const view = await viewOf(page).catch((e) => (console.log(e.message), null))
+  check("the host can register its own app_move alongside a view", Boolean(view) && offered.filter((name) => name === "app_move").length === 1, offered)
   check("the host is asked for a client for the view's server, in its thread", JSON.stringify(await page.evaluate(() => window.asked)) === JSON.stringify([{ serverId: app.serverId, threadId: thread }]), await page.evaluate(() => window.asked))
   check("the view's HTML is read through the host's client (resources/read on its ui:// URI)", (await served(page, "resources/read")).some((s) => s.params?.uri === app.resourceUri) && Boolean(view), await served(page, "resources/read"))
   const info = view && (await view.evaluate(() => window.initialized.result?.hostContext))
@@ -87,7 +92,7 @@ try {
     const before = (await served(page, "tools/call")).length
     const refused = await view.evaluate(() => window.call("model-only"))
     const unknown = await view.evaluate(() => window.call("no-such-tool"))
-    check('a tool with visibility ["model"] is refused, and never reaches the server', Boolean(refused.error) && /not a tool this app may call: model-only/.test(refused.error.message) && (await served(page, "tools/call")).length === before, refused)
+    check('a tool with visibility ["model"] is refused, and never reaches the server', refused.error?.message === "Not a tool this app may call: model-only" && (await served(page, "tools/call")).length === before, refused)
     check("so is a tool the server doesn't list", Boolean(unknown.error) && (await served(page, "tools/call")).length === before, unknown)
     const read = await view.evaluate((uri) => window.read(uri), app.resourceUri)
     check("the SDK forwards the view's resources/read too", typeof read.result?.contents?.[0]?.text === "string", read.result?.contents?.[0]?.uri ?? read)

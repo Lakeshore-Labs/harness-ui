@@ -7,7 +7,7 @@
 // to a page tool (TOOL_CALL_*), for the harness's approval of an app call not yet shown (an
 // interrupt naming no tool call, GO_SPEC "approval interrupt"), and for a history the page must
 // replace (MESSAGES_SNAPSHOT), which unmounts the app's frame. The view loads in the sandbox proxy page the harness-ui command serves
-// at sandbox.<its host> (sandbox-host.mjs), in its own AppBridge, whose tools useAppBridgeTools
+// at sandbox.<its host> (sandbox-host.mjs), in its own AppBridge, whose tools useAppTools
 // offers (mcp-apps.tsx). Outside the build.
 // Usage: node packages/ui/scripts/app-tools-check.mjs [path to playwright-core]
 import { spawn } from "node:child_process"
@@ -95,7 +95,7 @@ addEventListener("message", (e) => {
   }
 })
 window.addTool = () => {
-  tools.push({ name: "reset", description: "Clears the board.", inputSchema: { type: "object" } })
+  tools.push({ name: "reset", inputSchema: { type: "object" } })
   post({ method: "notifications/tools/list_changed" })
 }
 request("ui/initialize", { appInfo: { name: "board", version: "0" }, appCapabilities: { tools: { listChanged: true } }, protocolVersion: "2026-01-26" }).then((r) => {
@@ -122,12 +122,15 @@ try {
   const page = await browser.newPage()
   page.on("pageerror", (e) => console.log("page error:", e.message))
   const runs = [] // each run's request body
+  const appTools = (body) => (body?.tools ?? []).filter((t) => t.name.startsWith("app_"))
+  // Keep the first name the agent saw for each tool, including across approval and teardown.
+  const alias = (title) => runs.flatMap(appTools).find((t) => t.parameters.title === title)?.name
   // What the agent does next, by the user's last message; a run after a tool result answers.
   const scripted = {
-    "Read the board.": (n) => call(n, "app_get_board", {}),
-    "Play e4.": (n) => [approval(n, "app_make_move")],
-    "Reset it.": (n) => call(n, "app_reset", {}),
-    "Start over.": (n) => [{ type: "MESSAGES_SNAPSHOT", messages: [{ id: "u-1", role: "user", content: "Start over." }] }, ...call(n, "app_make_move", { square: "d4" })],
+    "Read the board.": (n) => call(n, alias("Get board"), {}),
+    "Play e4.": (n) => [approval(n, alias("Make move"))],
+    "Reset it.": (n) => call(n, alias("reset"), {}),
+    "Start over.": (n) => [{ type: "MESSAGES_SNAPSHOT", messages: [{ id: "u-1", role: "user", content: "Start over." }] }, ...call(n, alias("Make move"), { square: "d4" })],
   }
   await page.route(`${origin}/agent/**`, (route) => {
     const req = route.request()
@@ -141,7 +144,7 @@ try {
       runs.push(body)
       const n = runs.length
       if (n === 1) return stream(recorded)
-      if (body.resume) return stream(sse(n, call(n, "app_make_move", { square: "e4" })))
+      if (body.resume) return stream(sse(n, call(n, alias("Make move"), { square: "e4" })))
       const last = body.messages.at(-1)
       const next = last?.role === "user" && scripted[last.content]
       return stream(sse(n, next ? next(n) : answer(n)))
@@ -170,7 +173,6 @@ try {
     return runs.slice(n)
   }
   const send = (text) => run(async () => (await composer.fill(text), await composer.press("Enter")))
-  const appTools = (body) => (body?.tools ?? []).filter((t) => t.name.startsWith("app_"))
   const toolResult = (bodies, id) => bodies.flatMap((b) => b.messages).find((m) => m.role === "tool" && m.toolCallId === id)
 
   await send("Show me the board.")
@@ -191,13 +193,16 @@ try {
   const [read, ...afterRead] = await send("Read the board.")
   const offered = appTools(read)
   check(
-    "both tools reach the agent's toolkit, named app_<name>",
-    JSON.stringify(offered.map((t) => t.name)) === JSON.stringify(["app_get_board", "app_make_move"]),
+    "both tools reach the agent with distinct aliases and their original titles",
+    offered.length === 2 && offered.every((t) => /^app_[a-zA-Z0-9_-]{1,50}$/.test(t.name)) && alias("Get board") && alias("Make move") && alias("Get board") !== alias("Make move"),
     offered.map((t) => t.name)
   )
   check(
     "each is marked untrusted, attributed, and the read-only one as such",
-    offered.length === 2 && offered.every((t) => t.description.startsWith("[UNTRUSTED") && t.description.includes("[Tool from the MCP app")) && offered[0].description.includes("[READ-ONLY]") && !offered[1].description.includes("[READ-ONLY]"),
+    offered.length === 2 && offered.every((t) =>
+      t.description.startsWith("[UNTRUSTED") && t.description.includes("[Tool from the MCP app") &&
+      t.description.includes("[READ-ONLY]") === (t.parameters.title === "Get board")
+    ),
     offered.map((t) => t.description)
   )
   const readResult = toolResult(afterRead, `call-${runs.indexOf(read) + 1}`)
@@ -215,7 +220,10 @@ try {
   await frame.evaluate(() => window.addTool())
   await page.waitForTimeout(500)
   const [changed] = await send("Anything new?")
-  check("notifications/tools/list_changed lists them again", appTools(changed).some((t) => t.name === "app_reset"), appTools(changed).map((t) => t.name))
+  const relisted = appTools(changed)
+  check("a relist adds the new tool and keeps the first two aliases", relisted.length === 3 && alias("reset") && relisted.every((t) => t.name === alias(t.parameters.title)), relisted.map((t) => t.name))
+  const reset = relisted.find((t) => t.name === alias("reset"))
+  check("a tool without a description still tells the agent its name", reset?.description.endsWith(" reset"), reset?.description)
 
   // A call the view never answers: an error after Claude's 45 s, in VS Code's words.
   const started = Date.now()
@@ -235,9 +243,8 @@ try {
   const stale = toolResult(afterOver, `call-${runs.indexOf(over) + 1}`)
   check("the frame unmounts with its answer", gone, gone)
   check("then its tools are gone from the agent's toolkit", afterOver.length > 0 && afterOver.every((b) => appTools(b).length === 0), afterOver.map((b) => appTools(b).map((t) => t.name)))
-  // Refused, by this host ("is no longer available") or, since the tool is gone from the toolkit, by assistant-ui's
-  // runtime ("is disabled"); either way an error, and the view runs nothing.
-  check("and a call still on its way errors", Boolean(stale?.error) && /"?(app_)?make_move"? is (no longer available|disabled)/.test(stale.content ?? "") && (gone || calls === (await frame.evaluate(() => window.calls.length))), stale)
+  // The call can reach the old handler or assistant-ui's disabled fallback.
+  check("and a call still on its way errors", Boolean(stale?.error) && (stale.content.includes('"make_move" is no longer available') || stale.content.includes(`"${alias("Make move")}" is disabled`)) && (gone || calls === (await frame.evaluate(() => window.calls.length))), stale)
 } finally {
   await browser.close()
   vite.kill()
