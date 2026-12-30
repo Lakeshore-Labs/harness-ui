@@ -3,15 +3,17 @@
 # tarballs, with a stock @assistant-ui/react (no patch): its tsc accepts them and its Vite build
 # bundles them (the packages ship TypeScript source, so a package the source needs must be
 # installed with them). The consumer is a scratch project outside the workspace, set up as README
-# says: React 19 and its types, node types, Vite with React and Tailwind 4, strict, bundler
+# says: the MCPbox peer, React 19 and its types, node types, Vite with React and Tailwind 4, strict, bundler
 # resolution. It imports every public entry of both packages (their `exports`, each pattern's files
 # as the tarball has them), with nothing else installed: ext-apps and the MCP client are the
 # packages' own dependencies. Once for each @assistant-ui/react version given (pnpm
-# overrides), by default 0.15.37 and 0.15.38.
+# overrides), by default the version installed in the workspace.
 # Usage: packages/ui/scripts/consumer-check.sh [version...]   (needs pnpm, network and a `pnpm install` of the repo; run from anywhere)
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-[ $# -gt 0 ] || set -- 0.15.37 0.15.38
+cd "$root/packages/ui"
+[ $# -gt 0 ] || set -- "$(node -p "require('./node_modules/@assistant-ui/react/package.json').version")"
+mcpbox=$(node -p "require('./package.json').devDependencies['@lakeshore-labs/mcpbox']")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 (cd "$root/packages/agent-react" && pnpm pack --out "$tmp/react.tgz" >/dev/null)
@@ -30,6 +32,7 @@ for version in "$@"; do
   "dependencies": {
     "@harness-ui/react": "file:../react.tgz",
     "@harness-ui/ui": "file:../ui.tgz",
+    "@lakeshore-labs/mcpbox": "$mcpbox",
     "@tailwindcss/vite": "^4",
     "@types/node": "^24",
     "@types/react": "^19",
@@ -40,14 +43,13 @@ for version in "$@"; do
     "tailwindcss": "^4",
     "typescript": "~6.0.2",
     "vite": "^8.3.8"
-  },
-  "pnpm": {
-    "overrides": {
-      "@assistant-ui/react": "$version"
-    }
   }
 }
 JSON
+  cat > pnpm-workspace.yaml <<YAML
+overrides:
+  '@assistant-ui/react': '$version'
+YAML
   cat > tsconfig.json <<'JSON'
 {
   "compilerOptions": {
@@ -76,7 +78,7 @@ TS
 <!doctype html>
 <html><body><script type="module" src="/main.ts"></script></body></html>
 HTML
-  pnpm install --ignore-workspace >/dev/null
+  pnpm install --prefer-offline
   installed=$(ls node_modules/.pnpm | sed -n 's/^@assistant-ui+react@\([^_]*\).*/\1/p' | sort -u | tr '\n' ' ')
   [ "$installed" = "$version " ] || { echo "consumer-check: installed @assistant-ui/react $installed, not $version"; exit 1; }
 
