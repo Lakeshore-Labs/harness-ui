@@ -10,6 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Lakeshore-Labs/harness-ui/agent"
+	"github.com/Lakeshore-Labs/mcpbox"
 )
 
 // POST /threads/{id}/mcp-apps {method, params}: what the page's MCP Apps ask of the thread's own MCP
@@ -44,7 +45,7 @@ func mcpApps(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 		if res, err = cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: p.URI}); err != nil {
 			break
 		}
-		app := map[string]any{"uri": p.URI, "mimeType": "text/html;profile=mcp-app", "html": ""}
+		app := map[string]any{"uri": p.URI, "mimeType": mcpbox.ResourceMIMEType, "html": ""}
 		for _, c := range res.Contents {
 			if c.URI == p.URI {
 				app["html"], app["meta"] = c.Text, c.Meta["ui"]
@@ -64,7 +65,7 @@ func mcpApps(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 		out = map[string]any{"tools": tools}
 	case "tools/call": // what an app asks of its own server, but not a tool the server hides from apps
 		i := slices.IndexFunc(tools, func(t *mcp.Tool) bool { return t.Name == p.Name })
-		if i < 0 || !forApps(tools[i]) {
+		if i < 0 || !mcpbox.VisibleTo(tools[i], "app") {
 			return fmt.Errorf("%w: not a tool this app may call: %s", ErrForbidden, p.Name)
 		}
 		out, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: p.Name, Arguments: p.Arguments, Meta: thread})
@@ -80,12 +81,4 @@ func mcpApps(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	return reply(w, out)
-}
-
-// forApps reports whether an app may call the tool: the MCP Apps spec's _meta.ui.visibility,
-// which leaves out "app" for a tool only the model may call (absent means both).
-func forApps(t *mcp.Tool) bool {
-	ui, _ := t.Meta["ui"].(map[string]any)
-	v, ok := ui["visibility"].([]any)
-	return !ok || slices.Contains(v, any("app"))
 }

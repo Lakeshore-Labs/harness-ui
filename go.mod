@@ -3,6 +3,7 @@ module github.com/Lakeshore-Labs/harness-ui
 go 1.26.0
 
 require (
+	github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b
 	github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20261120232805-a6f2539a2ad9
 	github.com/coder/acp-go-sdk v0.20.0
 	github.com/google/jsonschema-go v0.4.3

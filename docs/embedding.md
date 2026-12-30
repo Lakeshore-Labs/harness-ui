@@ -156,6 +156,10 @@ function ModelAndContext() {
 
 ## MCP Apps & iframe page tools
 
+[MCPbox](https://github.com/Lakeshore-Labs/mcpbox) supplies the shared view host and sandbox.
+The existing `sandbox.Handler` import still works. New hosts can import
+`github.com/Lakeshore-Labs/mcpbox/sandbox` directly.
+
 MCP apps (`mcpApps`) run as the ext-apps SDK's basic-host runs them: each view in the SDK's
 `AppBridge`, in a frame of a sandbox proxy page on an origin other than the page's, which the host
 serves with each view's CSP as an HTTP header (MCP Apps requires both). The Go package `sandbox`

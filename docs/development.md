@@ -28,7 +28,7 @@ make test                                             # Go tests, typecheck, lin
 ```text
 agent/            public: agent.New, Options, the sessions and runs of one ACP connection
 server/           public: server.Handler, the HTTP routes (AG-UI over SSE)
-sandbox/          public: the MCP Apps sandbox proxy page (basic-host's) and its handler
+sandbox/          compatibility import for the MCPbox sandbox handler
 internal/agui/    the ACP <-> AG-UI translation, pure: no I/O, goroutines or locks
 cmd/harness-ui/   the CLI
 apps/web/         the UI the CLI serves, and the demo (web.go embeds its build)

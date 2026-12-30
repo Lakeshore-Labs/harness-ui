@@ -82,6 +82,8 @@ github.com/Lakeshore-Labs/gbash/contrib/sqlite3 v0.0.42 h1:wYMwtHkyYxzQUb8m1H2+E
 github.com/Lakeshore-Labs/gbash/contrib/sqlite3 v0.0.42/go.mod h1:tU1Njt/Y/rLUjzCOo01BcjuwqLLbtpdgSuvlcVj3ecI=
 github.com/Lakeshore-Labs/gbash/contrib/yq v0.0.42 h1:CDTGkFcR6Rc5tun36gpvtTCLfMya4zwQmUwQdGpU0fg=
 github.com/Lakeshore-Labs/gbash/contrib/yq v0.0.42/go.mod h1:7FsBsvLwNAzxEq3oTMj+U/LJWOPm8t+GdxVUN/L2bZQ=
+github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b h1:0stJg5M4lRzb3XjacWBOb750Zw6hBvjQNlHVvuGtVHE=
+github.com/Lakeshore-Labs/mcpbox v0.0.0-20261230060656-a03b3f65b66b/go.mod h1:lB5nFr22kYfKJVogfY5veCSFLdyQkeiAgQhnxxPc3qk=
 github.com/Lakeshore-Labs/pi-durable-go v0.0.0-20261127121420-8dc7413e35c5 h1:Qk+E8DpDlWTE3dvhbW+omSZCZIMqCd223P4QU8GNMvk=
 github.com/Lakeshore-Labs/pi-durable-go v0.0.0-20261127121420-8dc7413e35c5/go.mod h1:8dhjMvx2XWm+6/gFvLIGiO3Z9LoiR6uPuV5zSulb61M=
 github.com/Masterminds/semver/v3 v3.4.0 h1:Zog+i5UMtVoCU8oKka5P7i9q9HgrJeGzI9SA1Xbatp0=

@@ -13,7 +13,7 @@
 // (mcpAppsClient), through that client: the bridge is made with it (AppBridge's first argument)
 // and the SDK forwards the view's requests to the server itself (AppBridge.connect). The SDK
 // leaves MCP Apps' visibility rule to the host, so a tool whose _meta.ui.visibility leaves out
-// "app" is refused here, as the route refuses it (forApps, server/mcpapps.go). The app is told its
+// "app" is refused here, as the route refuses it (server/mcpapps.go). The app is told its
 // mode, size, theme, locale and time zone as the MCP Apps host context, and the tool it was called
 // for (toolInfo: the tool as its server lists it). A beside-the-thread pane is "fullscreen", as
 // claude.ai reports its own pane.
@@ -23,16 +23,9 @@
 // A view's own tools (MCP Apps, "App-Provided Tools") are the agent's, app_<name>, while it is shown
 // (useAppBridgeTools).
 import { type Toolkit, type ToolCallMessagePart, useAui } from "@assistant-ui/react"
+import { connectFrame, readApp, type AppResource as Resource } from "@lakeshore-labs/mcpbox"
 import type { Client } from "@modelcontextprotocol/client"
-import {
-  AppBridge,
-  buildAllowAttribute,
-  type McpUiHostContext,
-  type McpUiResourceCsp,
-  type McpUiResourcePermissions,
-  type McpUiSandboxProxyReadyNotification,
-  PostMessageTransport,
-} from "@modelcontextprotocol/ext-apps/app-bridge"
+import { AppBridge, type McpUiHostContext } from "@modelcontextprotocol/ext-apps/app-bridge"
 import { Maximize2Icon, PanelRightIcon } from "lucide-react"
 import { Artifact, ArtifactAction, ArtifactActions, ArtifactClose, ArtifactHeader, ArtifactTitle } from "@harness-ui/ui/components/artifact"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
@@ -255,26 +248,7 @@ function fit(frame: HTMLIFrameElement | null, { expanded, apps, height, border }
   for (const c of ["rounded-lg", "border", "overflow-hidden"]) frame.parentElement?.classList.toggle(c, Boolean(border) && !expanded)
 }
 
-type Resource = { html: string; meta?: { csp?: McpUiResourceCsp; permissions?: McpUiResourcePermissions; prefersBorder?: boolean } | null }
-type Meta = { _meta?: { ui?: unknown } & Record<string, unknown> }
-
-// What the route answers for mcp-apps/read-resource (server/mcpapps.go), asked of the host's client:
-// the HTML and _meta.ui of the resource's own content, else of its entry in resources/list.
-async function readApp(client: Client, uri: string): Promise<Partial<Resource>> {
-  const content = (await client.readResource({ uri })).contents.findLast((c) => c.uri === uri) as (Meta & { text?: unknown }) | undefined
-  let meta = content?._meta?.ui
-  if (meta === undefined) meta = ((await client.listResources().catch(() => undefined))?.resources.find((r) => r.uri === uri) as Meta | undefined)?._meta?.ui
-  return { html: typeof content?.text === "string" ? content.text : "", meta: (meta ?? null) as Resource["meta"] }
-}
-
-// Whether a view may call the tool: MCP Apps' _meta.ui.visibility, which leaves out "app" for a
-// tool only the model may call (absent means both); the route's forApps (server/mcpapps.go).
-const forApps = (tool: Meta) => {
-  const visibility = isRecord(tool._meta?.ui) ? tool._meta.ui.visibility : undefined
-  return !Array.isArray(visibility) || visibility.includes("app")
-}
 type ToolResult = Parameters<AppBridge["sendToolResult"]>[0]
-const PROXY_READY: McpUiSandboxProxyReadyNotification["method"] = "ui/notifications/sandbox-proxy-ready"
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 
 // The theme, as basic-host sends its own (getTheme, each change after as host-context-changed): this
@@ -304,7 +278,6 @@ function hostStyles() {
   const variables = Object.fromEntries(named.map(([name, token]) => [name, token ? css.getPropertyValue(`--${token}`).replace(/\s+/g, " ").trim() : "transparent"]).filter(([, value]) => value))
   return { variables: { ...variables, "--font-sans": FONT_SANS } } as McpUiHostContext["styles"]
 }
-const READY_TIMEOUT = 30_000 // Claude's (readyTimeoutMs)
 const GUARDED = new Set(["ui/message", "ui/open-link", "ui/request-display-mode"]) // Claude's, those this host handles
 
 /** One part's view: its resource from the host's client or the route, then its AppBridge and
@@ -388,8 +361,8 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
   useEffect(() => {
     if (!resource || !sandboxHref) return
     const sandbox = new URL(sandboxHref)
-    const { html, meta, client } = resource
-    const { csp, permissions, prefersBorder } = meta ?? {} // null from the route when the resource has no _meta.ui
+    const { meta, client } = resource
+    const { prefersBorder } = meta ?? {} // null from the route when the resource has no _meta.ui
     now.current.border = prefersBorder ?? true
     // With the host's client, the SDK's forwarding (set up by connect, below); without, the route.
     const b = new AppBridge(client, HOST_INFO, CAPABILITIES, { hostContext: now.current.hostContext })
@@ -398,21 +371,6 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
       b.oncalltool = route("tools/call")
       b.onreadresource = route("resources/read")
       b.onlistresources = route("resources/list")
-    }
-    // The SDK's tools/call forwarding, once connect has set it up, behind MCP Apps' visibility rule:
-    // a tool the server lists without "app" (or doesn't list) is refused, as the route refuses it.
-    const guard = (client: Client) => {
-      const forward = b.oncalltool
-      if (!forward) return // the server has no tools
-      b.oncalltool = undefined // replaced, without the SDK's warning that it is
-      b.oncalltool = async (params, extra) => {
-        // The server's tools as already listed for the view's toolInfo; listed again only for a name not among them (a
-        // tool the server added since). ponytail: a known tool whose visibility changes later is seen on reload.
-        const known = now.current.apps.tools[serverId ?? ""]?.find((t) => t.name === params.name)
-        const tool = known ?? (await client.listTools()).tools.find((t) => t.name === params.name)
-        if (!tool || !forApps(tool as Meta)) throw new Error(`not a tool this app may call: ${params.name}`)
-        return forward(params, extra)
-      }
     }
     // The report is content's text blocks (the modality advertised): MCP Apps keeps
     // structuredContent for the UI, "not added to model context" (spec 2026-01-26, "Best
@@ -473,11 +431,6 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
     const iframe = document.createElement("iframe")
     iframe.className = "block w-full border-0 bg-transparent" // fills its container, inline and in the pane (fit sets the height)
     iframe.title = now.current.title
-    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms")
-    // The sandbox checks who embeds it by the referrer, so the frame sends the page's origin, also on a
-    // page whose Referrer-Policy is no-referrer (it would show no app).
-    iframe.referrerPolicy = "origin"
-    iframe.setAttribute("allow", [buildAllowAttribute(permissions), "focus-without-user-activation 'none'"].filter(Boolean).join("; ")) // Claude's
     // Part of Claude's user-activation gate (ion-dist.asar @75601300-@75604100): a capture-phase
     // listener stamps each guarded request from the frame with its event's userActivation.isActive,
     // by its id; the handler takes its request's stamp. Not copied: Claude's press gate, which also
@@ -497,31 +450,14 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
       return s?.active === true && performance.now() - s.at < within
     }
     window.addEventListener("message", stamp, true)
-    const settle = () => {
-      window.removeEventListener("message", onReady)
-      window.clearTimeout(timer)
-    }
-    // Claude's words for a frame that fails or times out (its sandbox setup, readyTimeoutMs).
-    const fail = () => {
-      settle()
-      if (live) now.current.onFail(`Failed to set up MCP app${serverId ? ` for "${serverId}"` : ""}. Check that ${sandbox.host} is not blocked by your network or browser.`)
-    }
-    function onReady({ source, data }: MessageEvent) {
-      if (source !== iframe.contentWindow || data?.method !== PROXY_READY) return
-      settle()
-      const view = iframe.contentWindow!
-      b.connect(new PostMessageTransport(view, view))
-        .then(() => {
-          if (client) guard(client)
-          return live ? b.sendSandboxResourceReady({ html, csp, permissions }) : undefined
-        })
-        .catch(fail)
-    }
-    const timer = window.setTimeout(fail, READY_TIMEOUT)
-    window.addEventListener("message", onReady)
-    const url = new URL(sandbox)
-    if (csp) url.searchParams.set("csp", JSON.stringify(csp))
-    iframe.src = url.href
+    const dispose = connectFrame(iframe, b, {
+      sandbox,
+      resource,
+      client,
+      onError() {
+        if (live) now.current.onFail(`Failed to set up MCP app${serverId ? ` for "${serverId}"` : ""}. Check that ${sandbox.host} is not blocked by your network or browser.`)
+      },
+    })
     box.append(iframe)
     frame.current = iframe
     fit(iframe, now.current)
@@ -529,7 +465,7 @@ function AppView({ apps, part, tool, title, box, onFail, onModes }: { apps: McpA
     setBridge(b)
     return () => {
       live = false
-      settle()
+      dispose()
       window.removeEventListener("message", stamp, true)
       bridges.remove(b)
       setBridge(null)
