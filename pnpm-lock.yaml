@@ -461,9 +461,6 @@ importers:
       '@turbo/gen':
         specifier: ^2.11.13
         version: 2.11.13(@types/node@24.19.2)
-      '@types/node':
-        specifier: ^24
-        version: 24.19.2
       '@types/react':
         specifier: ^19
         version: 19.3.0
