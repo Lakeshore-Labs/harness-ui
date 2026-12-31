@@ -96,9 +96,10 @@ serves it) there is no such limit.
 
 ## Embed it in your app
 
-The Go side is an `agent.Agent` on a harness's stdio and a `server.Handler` that serves the routes; the page uses
-`@harness-ui/react` for the connection and `@harness-ui/ui` for the components. [docs/embedding.md](docs/embedding.md)
-covers the Go server, the React packages, MCP Apps and page tools, voice, and the orb.
+[Mount a coding agent in Go](docs/embedding.md#go-server) with `agent.Start` and `server.Handler`,
+then [render `AgentChat`](docs/embedding.md#react-packages) in your page.
+The [integration skill](skills/harness-ui-integration/SKILL.md) covers the same path,
+including private threads and per-session tools.
 
 ## CLI flags
 
