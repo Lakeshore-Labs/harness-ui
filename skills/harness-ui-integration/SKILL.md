@@ -1,6 +1,6 @@
 ---
 name: harness-ui-integration
-description: Embed an ACP coding agent in a Go and React app with Harness UI. Use for AG-UI threads, streaming replies, approval cards, per-session MCP servers and page tools.
+description: Embed an ACP coding agent in a Go and React app with Harness UI. Use for Pi Durable with Modelbox, AG-UI threads, streaming replies, approval cards, per-session MCP servers and page tools.
 ---
 
 # Embed Harness UI
@@ -46,3 +46,28 @@ Use `Options.Open` for caller-specific MCP servers and instructions when
 a session opens or reopens. For browser tools, set `Options.AppTools`
 and supply the React `toolkit`. Let the bridge carry tool results and
 approvals through the agent session.
+
+## Use Pi Durable with Modelbox
+
+The page connects to Harness UI. Pi Durable runs the agent loop and calls
+Modelbox for each model request. In the Go host, import
+`github.com/Lakeshore-Labs/pi-durable-go` as `durable`. Use `cfg.Storage`
+for local history or `cfg.Database` with `cfg.Instance` for Postgres.
+Set `cfg.Transport` and `cfg.Models` as shown in `modelbox-integration`.
+
+```go
+engine, err := durable.Start(ctx, cfg)
+if err != nil {
+    return err
+}
+defer engine.Close()
+a, err := agent.New(ctx, engine, agent.Options{Cwd: workspace})
+if err != nil {
+    return err
+}
+```
+
+Return `a` from the thread handler's resolver. Keep the context and
+engine alive for the server's lifetime. The thread ID is Pi's session
+ID. For a shared agent, record the owner in `server.Threads.Created`
+and use the same record in `Threads.Allow` and Modelbox's `Route`.
