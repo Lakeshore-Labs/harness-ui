@@ -1,76 +1,148 @@
-# Embedding harness-ui
+# Embedding Harness UI
+
+If your server already has thread routes, [add the React component](#react-packages).
+Otherwise start the coding agent once and mount its handler on your existing server.
+The agent supplies the model and conversation history. Your app chooses the project,
+who may use the agent and which threads and tools each user can access.
 
 ## Go server
 
-The Go side is two packages. A host builds an `agent.Agent` on the harness's stdio, then mounts
-`server.Handler`:
+This Unix example uses the [Codex ACP adapter](https://github.com/agentclientprotocol/codex-acp).
+Put the adapter on the server's path and configure its sign-in. If you installed
+the adapter without its bundled CLI, set `CODEX_PATH` to the Codex executable.
+Other ACP agents use their own commands and environments.
+
+Call `Mount` once at startup with a mux behind your app's authentication,
+`agent.Options{Cwd: dir}` for an absolute project directory, and the
+[thread policy](#private-threads) for callers sharing this agent.
 
 ```go
+package chat
+
 import (
 	"context"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"net/http"
+	"os/exec"
 
 	"github.com/Lakeshore-Labs/harness-ui/agent"
 	"github.com/Lakeshore-Labs/harness-ui/server"
 )
 
-a, err := agent.New(ctx, harnessStdio, agent.Options{
-	Cwd:      "/srv/workspace",                 // absolute
-	AppTools: &mcp.Implementation{Name: "web"}, // the page's own tools, if any
-	Open: func(ctx context.Context, sessionID string) (agent.Session, error) {
-		return agent.Session{Servers: hostServers}, nil // your MCP tools for this session
-	},
-})
-mux.Handle("/agent/", http.StripPrefix("/agent", server.Handler(
-	func(r *http.Request) (*agent.Agent, error) { return a, nil }, // your auth: pick the Agent for this request
-	server.Threads{}, // or your record of whose threads are whose: List, Created, Deleted
-)))
+func Mount(ctx context.Context, mux *http.ServeMux, opts agent.Options, threads server.Threads) (*agent.Process, error) {
+	cmd := exec.Command("codex-acp")
+	cmd.Dir = opts.Cwd
+	p, err := agent.Start(ctx, cmd, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	resolve := func(*http.Request) (*agent.Agent, error) { return p.Agent, nil }
+	chat := server.Handler(resolve, threads)
+	mux.Handle("/agent/", http.StripPrefix("/agent", chat))
+	return p, nil
+}
 ```
 
-On Unix, if you have an unstarted `*exec.Cmd`, use `p, err := agent.Start(ctx, cmd, opts)`
-and serve `p.Agent`. Set the directory, environment and stderr on the command as needed.
-`Start` sets up stdio and a process group. The handshake follows `ctx` (pass
-`context.WithTimeout` to bound slow handshakes). Call `p.Close()` to stop the group
-and reap the command, even if `p.Agent.Done()` has already closed. Use `agent.New` for
-a stream you manage yourself.
+Keep the returned process until shutdown. Call `p.Close()` even if `p.Agent.Done()`
+has closed. `agent.Start` connects stdio and uses `ctx` for the handshake. `Close`
+stops the process group and reaps the command. For an existing ACP transport
+such as Pi Durable, use `agent.New` instead.
 
-- **Plain AG-UI endpoint:** For any other AG-UI client (`HttpAgent`, CopilotKit), mount
-  `server.AGUI(resolve)` at a path of your choosing. Its runs stop when the client leaves and name
-  their thread in the body, so a host that checks ownership by path leaves it out.
-- **Variable path prefixes:** To mount under a path with a variable segment such as
-  `/agents/{name}/`, strip the literal prefix for each request and read the segment before calling
-  the handler: its own router replaces the request's path values, so `r.PathValue("name")` is empty
-  inside `resolve`. Pick the `Agent` in your outer handler, or put the value in the request's
-  context.
-- **Multi-user hosts:** The host owns the harness processes, credentials, users and auth: `resolve`
-  decides which `Agent` serves a request. For several users on one agent, pass `server.Threads`
-  (`Allow` checks thread ownership on every thread-scoped route; `List`, `Created`, and `Deleted`
-  track the caller's threads), and use `agent.Options.Open` (each session's own MCP servers and
-  system prompt, with `agent.Elicit` answering those servers' questions in the thread). The harness
-  owns the history and the thread list (ACP `session/list` and `session/load`). harness-ui stores
-  nothing.
-  If you keep the caller's thread IDs,
-  your `server.Threads.List` can return `a.ThreadsByID(ctx, ids)`. It keeps only matching summaries
-  and stops paging once it finds every ID. ACP has no ID filter on `session/list`, so a missing ID
-  requires reading every page. See
-  [examples/host/README.md](../examples/host/README.md) for a complete multi-user host (it depends on Lakeshore Labs modules that are not public, so it builds only with access to them).
-- **Serving the demo web bundle:** `web.Handler` serves the embedded build gzipped (`statigz`): big
-  files are compressed at build time and sent as they are to browsers that take gzip.
+`cmd.Dir` sets the process working directory. `Options.Cwd` sets the project the
+agent sees when it opens a session. Neither restricts filesystem access.
 
 ## React packages
 
-The page side is two React packages, `@harness-ui/react` (the AG-UI client hook) and
-`@harness-ui/ui` (the components). They ship TypeScript source for your bundler (Vite, React 19,
-Tailwind 4) and take React as a peer, so your app's own React is the one used. They aren't on
-npm. Pin both to the same commit and install MCPbox as a direct dependency. Use the MCPbox
-revision in [the UI package's devDependencies](../packages/ui/package.json). This keeps private
-Git dependencies at the top level, as [pnpm requires](https://pnpm.io/blog/releases/10.26#blockexoticsubdeps).
+Use `AgentChat` in a container with a height. Its URL is the public mount of the
+Go handler. With `<base href="/preview/">` this example reaches `/preview/agent`
+from any page. Without a base element, supply the actual mount URL.
+
+The Go example assumes the proxy has stripped `/preview`. If the Go mux receives
+the full path, use `mux.Handle("/preview/agent/", http.StripPrefix("/preview/agent", chat))`.
+
+```tsx
+import { AgentChat } from "@harness-ui/ui"
+
+export default function Chat() {
+  const url = new URL("agent", document.baseURI).href
+  return <div className="h-dvh"><AgentChat url={url} /></div>
+}
+```
+
+For an existing Tailwind and shadcn theme, import `@harness-ui/ui/components.css`
+in the app stylesheet. For a standalone page, import `@harness-ui/ui/globals.css`
+instead. See [new project setup](#new-project-setup) if the packages are missing.
+
+## Private threads
+
+Use `server.Threads{}` only when all callers may see and use every thread on
+the resolved agent. For private conversations on a shared agent, derive the
+caller from the authenticated request context and supply all four callbacks.
+
+| Callback | What the app does |
+| --- | --- |
+| `Created` | Record the new or forked thread ID with its owner. Return an error if this fails. |
+| `List` | Return the caller's threads. If you store only IDs, use `p.Agent.ThreadsByID(ctx, ids)`. |
+| `Allow` | Check access on every thread route, including requests with a known ID. |
+| `Deleted` | Remove the ownership record after the agent deletes the thread. |
+
+The separate `server.AGUI(resolve)` endpoint takes the session from the request
+body and bypasses these callbacks. Leave it unmounted when relying on them.
+A shared process also shares its sign-in. For distinct agent accounts, have
+`resolve` return the appropriate agent for the authenticated user.
+See the [multi-user example](../examples/host/README.md).
+
+## Give the agent tools
+
+Use `agent.Options.MCPServers` for common server definitions. For caller-specific tools,
+set `opts.Open` before startup. When a thread opens or reloads, get the verified
+caller from `ctx`. The session ID is empty for a new thread. Open fresh clients
+and return them in `agent.Session.Servers`. Harness UI closes them with the session.
+
+For example, if `connect(ctx)` opens the caller's project MCP client with
+`github.com/modelcontextprotocol/go-sdk/mcp`, supply this callback.
+
+```go
+opts.Open = func(ctx context.Context, _ string) (agent.Session, error) {
+	project, err := connect(ctx)
+	if err != nil {
+		return agent.Session{}, err
+	}
+	return agent.Session{Servers: map[string]*mcp.ClientSession{"project": project}}, nil
+}
+```
+
+Check `p.Agent.Initialized().AgentCapabilities.McpCapabilities.Acp` before
+relying on these clients. If the adapter lacks MCP over ACP support, Harness
+UI closes them unused. Codex's `/mcp` lists connected servers and tool counts.
+
+For browser tools, pair `opts.AppTools` with the React `toolkit`. Harness UI
+carries tool results and approvals back to the agent.
+
+## Other mounts
+
+For a variable prefix such as `/agents/{name}/`, strip the literal prefix before
+dispatch. The handler's router replaces the outer path values, so select the
+agent first or pass the value in the request context. The demo's `web.Handler`
+serves the embedded assets gzipped using `statigz`.
+
+## New project setup
+
+The two packages ship TypeScript source for a bundler such as Vite and use
+React 19 and Tailwind 4. Include `vite/client` in TypeScript's `types` for CSS
+imports when using Vite. Pin both React packages to the same commit. Add MCPbox
+directly using the revision in [the UI package's devDependencies](../packages/ui/package.json).
+This keeps private Git dependencies at the top level, as
+[pnpm requires](https://pnpm.io/blog/releases/10.26#blockexoticsubdeps).
 
 ```json
-"@harness-ui/react": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/agent-react",
-"@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui",
-"@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#<mcpbox-commit>"
+{
+  "dependencies": {
+    "@harness-ui/react": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/agent-react",
+    "@harness-ui/ui": "github:Lakeshore-Labs/harness-ui#<commit>&path:packages/ui",
+    "@lakeshore-labs/mcpbox": "git+https://github.com/Lakeshore-Labs/mcpbox.git#<mcpbox-commit>"
+  }
+}
 ```
 
 ```css
@@ -78,22 +150,17 @@ Git dependencies at the top level, as [pnpm requires](https://pnpm.io/blog/relea
 @source "./**/*.{ts,tsx}";            /* your own components */
 ```
 
-An app that already has Tailwind and a shadcn theme imports `@harness-ui/ui/components.css` instead.
+## Custom layouts
 
 The thread paints the theme's `--background`. A host that draws it on a surface of its own (glass, a card)
 sets `--thread-bg` on any element around it, e.g. `--thread-bg: transparent`, and the thread and its composer's
 footer take that instead. The composer's own fill is translucent; over a transparent thread, set `--composer-bg`
 the same way (an opaque colour, say) so the messages scrolling under it don't show through.
 
-```tsx
-import { AgentChat } from "@harness-ui/ui/components/agent-chat"
-
-<AgentChat url="/agent" />
-```
-
 `AgentChat` is the full-page chat, with the thread list beside the thread. For a chat inside your
-own layout, use `AgentProvider` with `AgentThread`. Options include `toolkit` (the page's own tools,
-which the agent can call), `instructions` (the page's system prompt), `suggestions`, `artifacts`,
+own layout, use `AgentProvider` with `AgentThread` from `@harness-ui/ui`. To build
+your own UI use `useAgentRuntime` from `@harness-ui/react`. Provider options
+include `toolkit` (the page's tools), `instructions` (the page's system prompt), `suggestions`, `artifacts`,
 and `fetch` (for your auth). `apps/web` uses the packages exactly this way, through their exports
 only.
 
