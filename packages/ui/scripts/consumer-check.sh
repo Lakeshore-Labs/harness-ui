@@ -3,7 +3,7 @@
 # tarballs, with a stock @assistant-ui/react (no patch): its tsc accepts them and its Vite build
 # bundles them (the packages ship TypeScript source, so a package the source needs must be
 # installed with them). The consumer is a scratch project outside the workspace, set up as README
-# says: the MCPbox peer, React 19 and its types, node types, Vite with React and Tailwind 4, strict, bundler
+# says: the MCPbox peer, React 19 and its types, Vite with React and Tailwind 4, strict, bundler
 # resolution. It imports every public entry of both packages (their `exports`, each pattern's files
 # as the tarball has them), with nothing else installed: ext-apps and the MCP client are the
 # packages' own dependencies. Once for each @assistant-ui/react version given (pnpm
@@ -34,7 +34,6 @@ for version in "$@"; do
     "@harness-ui/ui": "file:../ui.tgz",
     "@lakeshore-labs/mcpbox": "$mcpbox",
     "@tailwindcss/vite": "^4",
-    "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
@@ -58,15 +57,14 @@ YAML
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "types": ["node"],
+    "types": ["vite/client"],
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true
   },
-  "include": ["main.ts", "env.d.ts"]
+  "include": ["main.ts"]
 }
 JSON
-  echo 'declare module "*.css"' > env.d.ts
   cat > vite.config.ts <<'TS'
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"

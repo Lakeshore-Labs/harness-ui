@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useRef, type ComponentPropsWithoutRef, type FC } from "react";
+import { memo, type ComponentPropsWithoutRef, type FC } from "react";
 import {
   ComposerPrimitive,
   defaultDirectiveFormatter,
@@ -199,18 +199,6 @@ const ComposerTriggerPopoverImpl: FC<ComposerTriggerPopoverProps> = ({
   action,
   ...props
 }) => {
-  const warnedRef = useRef(false);
-  if (
-    process.env.NODE_ENV !== "production" &&
-    !warnedRef.current &&
-    Boolean(directive) === Boolean(action)
-  ) {
-    warnedRef.current = true;
-    console.warn(
-      "[assistant-ui] ComposerTriggerPopover requires exactly one of `directive` or `action` props.",
-    );
-  }
-
   return (
     <ComposerPrimitive.TriggerPopover
       data-slot="composer-trigger-popover"
