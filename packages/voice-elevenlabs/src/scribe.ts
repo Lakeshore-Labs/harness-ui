@@ -238,7 +238,7 @@ export class ElevenLabsScribeAdapter implements DictationAdapter {
 
     // MicVAD on the microphone: Scribe is sent the frames of confirmed speech (onSpeechRealStart, once it has lasted
     // minSpeechMs) to its end, with those kept from before it; a misfire (a cough, a click) is sent nothing. Made
-    // stopped (startOnLoad false), so it is released even if it fails to start.
+    // stopped (startOnLoad false), so a call ended while it loads never opens the microphone.
     const openMic = async () => {
       const padFrames = Math.ceil(
         (getDefaultRealTimeVADOptions("v6").preSpeechPadMs * SAMPLE_RATE) / 1000 / 512, // v6's frames are 512 samples
@@ -246,13 +246,15 @@ export class ElevenLabsScribeAdapter implements DictationAdapter {
       const before: string[] = []; // frames not sent: the latest while no one speaks, all of a start not yet confirmed
       let starting = false; // speech has started, not yet confirmed
       let speaking = false; // confirmed: frames go to Scribe
+      let started = false; // start returned: destroy releases it
+      let opened: MediaStream | undefined; // the microphone as start opened it
       const vad = await MicVAD.new({
         model: "v6",
         startOnLoad: false,
         baseAssetPath: this.vadAssetPath,
         onnxWASMBasePath: this.onnxWasmPath,
         // MicVAD's own constraints (real-time-vad.js getStream), on the chosen microphone when there is one.
-        getStream: () => navigator.mediaDevices.getUserMedia({ audio: this.audio() }),
+        getStream: async () => (opened = await navigator.mediaDevices.getUserMedia({ audio: this.audio() })),
         resumeStream: () => navigator.mediaDevices.getUserMedia({ audio: this.audio() }),
         onFrameProcessed: (_, frame) => {
           if (ended()) return;
@@ -282,10 +284,16 @@ export class ElevenLabsScribeAdapter implements DictationAdapter {
           before.splice(0, Math.max(0, before.length - padFrames));
         },
       });
-      releaseMic = () => void vad.destroy();
+      // vad-web's destroy throws on a MicVAD whose start has not returned, before it releases anything: a microphone
+      // its start opened before failing is stopped here. Its model it keeps private, so that stays held.
+      releaseMic = () => {
+        if (started) void vad.destroy();
+        else opened?.getTracks().forEach((track) => track.stop());
+      };
       if (ended()) return releaseMic();
       try {
         await vad.start();
+        started = true;
       } catch (error) {
         releaseMic();
         throw error;
