@@ -160,9 +160,8 @@ the same way (an opaque colour, say) so the messages scrolling under it don't sh
 `AgentChat` is the full-page chat, with the thread list beside the thread. For a chat inside your
 own layout, use `AgentProvider` with `AgentThread` from `@harness-ui/ui`. To build
 your own UI use `useAgentRuntime` from `@harness-ui/react`. Provider options
-include `toolkit` (the page's tools), `instructions` (the page's system prompt), `suggestions`, `artifacts`,
-and `fetch` (for your auth). `apps/web` uses the packages exactly this way, through their exports
-only.
+include `toolkit` (the page's tools), `instructions` (the page's system prompt), `suggestions`,
+`interactables` and `fetch` (for your auth). Use `<AgentChat url={url} artifacts />` for the built-in artifact panel.
 
 To show artifacts in a place of your own (a window, a tab), compose `<Artifacts onOpen={(target) => ...}>`
 around `AgentProvider` (`toolkit={artifacts}`, `interactables`): a card's click calls `onOpen` with
