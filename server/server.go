@@ -41,29 +41,58 @@ type Threads struct {
 	// Deleted forgets a thread the agent has deleted (DELETE /threads/{id}). The thread is gone
 	// either way: an error is logged and the request still succeeds.
 	Deleted func(ctx context.Context, threadID string) error
+	// Delete, when set, handles DELETE /threads/{id} instead of calling agent.Delete + Deleted.
+	// It receives remove, which deletes the thread in the agent, so the host can coordinate
+	// removing its own record and propagate errors (such as ErrForbidden, agent.ErrBusy, or
+	// agent.ErrUnknownThread) back to the caller.
+	Delete func(ctx context.Context, threadID string, remove func(context.Context) error) error
 }
 
 // Handler serves the agent that resolve picks for a request (the host's choice: by user,
-// workspace...), with threads the host's record of them (Threads{} for none).
+// workspace...), with threads the host's record of them (Threads{} for none), including
+// the /auth/* routes for agent sign-in.
 func Handler(resolve func(*http.Request) (*agent.Agent, error), threads Threads) http.Handler {
+	mux := threadsMux(resolve, threads)
+	with := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+		return serve(resolve, f)
+	}
+	var links signIns
+	mux.HandleFunc("GET /auth", with(authMethods))
+	mux.HandleFunc("POST /auth", with(links.authenticate))
+	mux.HandleFunc("POST /auth/elicitations/{id}", with(links.answer))
+	mux.HandleFunc("POST /auth/terminal", with(links.terminalLogin))
+	mux.HandleFunc("POST /auth/terminal/{id}/input", with(links.terminalInput))
+	return mux
+}
+
+// ThreadsHandler serves only the thread, capabilities, and options routes (without /auth/*),
+// for hosts that manage agent credentials server-side.
+func ThreadsHandler(resolve func(*http.Request) (*agent.Agent, error), threads Threads) http.Handler {
+	return threadsMux(resolve, threads)
+}
+
+func threadsMux(resolve func(*http.Request) (*agent.Agent, error), threads Threads) *http.ServeMux {
 	mux := http.NewServeMux()
 	with := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 		return serve(resolve, f)
 	}
 	withThread := func(f func(*agent.Agent, http.ResponseWriter, *http.Request) error) http.HandlerFunc {
-		return with(func(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
+		next := with(f)
+		return func(w http.ResponseWriter, r *http.Request) {
+			// Authorize before resolving/starting the agent engine.
 			if threads.Allow != nil {
 				ok, err := threads.Allow(r.Context(), r.PathValue("id"))
 				if err != nil {
 					http.Error(w, err.Error(), http.StatusServiceUnavailable)
-					return nil
+					return
 				}
 				if !ok {
-					return ErrForbidden
+					http.Error(w, ErrForbidden.Error(), http.StatusForbidden)
+					return
 				}
 			}
-			return f(a, w, r)
-		})
+			next(w, r)
+		}
 	}
 	mux.HandleFunc("POST /threads", with(threads.newThread))
 	mux.HandleFunc("GET /capabilities", with(capabilities))
@@ -81,12 +110,6 @@ func Handler(resolve func(*http.Request) (*agent.Agent, error), threads Threads)
 	mux.HandleFunc("POST /threads/{id}/title", withThread(rename))
 	mux.HandleFunc("DELETE /threads/{id}", withThread(threads.deleteThread))
 	mux.HandleFunc("POST /threads/{id}/mcp-apps", withThread(mcpApps))
-	var links signIns
-	mux.HandleFunc("GET /auth", with(authMethods))
-	mux.HandleFunc("POST /auth", with(links.authenticate))
-	mux.HandleFunc("POST /auth/elicitations/{id}", with(links.answer))
-	mux.HandleFunc("POST /auth/terminal", with(links.terminalLogin))
-	mux.HandleFunc("POST /auth/terminal/{id}/input", with(links.terminalInput))
 	return mux
 }
 
@@ -309,6 +332,15 @@ func rename(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 // DELETE /threads/{id}: delete the thread in the harness.
 func (t Threads) deleteThread(a *agent.Agent, w http.ResponseWriter, r *http.Request) error {
 	id := r.PathValue("id")
+	if t.Delete != nil {
+		if err := t.Delete(r.Context(), id, func(ctx context.Context) error {
+			return a.Delete(ctx, id)
+		}); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 	if err := a.Delete(r.Context(), id); err != nil {
 		return err
 	}
